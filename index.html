@@ -5,16 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>1 MW Solar Monitor — Koutsokostas & Vavoulidis</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     tailwind.config = {
       darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            slate: { 850: '#151e32', 950: '#090d16' }
-          }
-        }
-      }
+      theme: { extend: { colors: { slate: { 850: '#151e32', 950: '#090d16' } } } }
     }
   </script>
 </head>
@@ -121,7 +117,7 @@
         Πάρκα & Inverters
       </button>
       <button onclick="switchTab('finance')" id="tab-finance" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white cursor-pointer">
-        Εκκαθαρίσεις ΔΑΠΕΕΠ / Optimus
+        Εκκαθαρίσεις Optimus / ΔΑΠΕΕΠ
       </button>
     </div>
 
@@ -136,7 +132,7 @@
               <h2 class="text-lg font-bold text-white">KOUTSOKOSTAS STAVROS — Solis (499,8 kWp)</h2>
               <span id="solis-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">Online</span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">Plant ID: 105B60 • 5 × Solis-100K-5G (Ενεργά ZILLION)</p>
+            <p class="text-xs text-slate-400 mt-0.5">Plant ID: 105B60 • ΕΔΡΕΘ: 17587 • 5 × Solis-100K-5G (Ενεργά ZILLION)</p>
           </div>
           <div class="flex gap-6 text-right">
             <div>
@@ -189,15 +185,36 @@
 
     </div>
 
-    <!-- TAB 2: FINANCE / DAPEEP & OPTIMUS -->
+    <!-- TAB 2: FINANCE / OPTIMUS & DAPEEP -->
     <div id="view-finance" class="hidden space-y-6">
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
-        <h2 class="text-lg font-bold text-white mb-1">Καταχώριση Μηνιαίας Εκκαθάρισης (70 €/MWh)</h2>
-        <p class="text-xs text-slate-400 mb-4">Καταχώρισε τα μηνιαία παραστατικά του ΦοΣΕ (Optimus Energy) και του ΔΑΠΕΕΠ για να ελέγχεις την ακρίβεια των πληρωμών.</p>
+      
+      <!-- PDF UPLOAD BOX -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Αυτόματη Ανάγνωση PDF (Optimus & ΔΑΠΕΕΠ)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Επίλεξε το PDF εκκαθάρισης (Εβδομαδιαία/Μηνιαία Optimus ή παραστατικό ΔΑΠΕΕΠ) για αυτόματη συμπλήρωση.</p>
+        </div>
+        <div>
+          <label class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-2">
+            📄 Επιλογή PDF Εκκαθάρισης
+            <input type="file" id="pdf-upload" accept="application/pdf" class="hidden" />
+          </label>
+        </div>
+      </div>
 
-        <form id="finance-form" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+      <!-- MANUAL / AUTO-FILLED FORM -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <form id="finance-form" class="grid grid-cols-1 md:grid-cols-6 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Μήνας (π.χ. 2026-11)</label>
+            <label class="block text-xs text-slate-400 mb-1">Είδος</label>
+            <select id="fin-type" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white">
+              <option value="Optimus Μηνιαία">Optimus Μηνιαία</option>
+              <option value="Optimus Εβδομαδιαία">Optimus Εβδομαδιαία</option>
+              <option value="ΔΑΠΕΕΠ Ενίσχυση">ΔΑΠΕΕΠ Ενίσχυση</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Μήνας</label>
             <input type="month" id="fin-month" required class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
           </div>
           <div>
@@ -209,41 +226,40 @@
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Παραγωγή (MWh)</label>
-            <input type="number" step="0.001" id="fin-mwh" required placeholder="π.χ. 48.500" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+            <input type="number" step="0.001" id="fin-mwh" value="0" required class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Πληρωμή Optimus (€)</label>
-            <input type="number" step="0.01" id="fin-optimus" required placeholder="π.χ. 2650.00" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+            <label class="block text-xs text-slate-400 mb-1">Τιμή DAM (€/MWh)</label>
+            <input type="number" step="0.01" id="fin-price" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Ενίσχυση ΔΑΠΕΕΠ (€)</label>
-            <input type="number" step="0.01" id="fin-dapeep" required placeholder="π.χ. 745.00" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+            <label class="block text-xs text-slate-400 mb-1">Καθαρή Πίστωση (€)</label>
+            <input type="number" step="0.01" id="fin-total" required placeholder="π.χ. 3686.35" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
           </div>
-          <div class="md:col-span-5 flex justify-end mt-2">
+          <div class="md:col-span-6 flex justify-end mt-2">
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold cursor-pointer">
-              + Αποθήκευση Εκκαθάρισης
+              + Αποθήκευση στον Πίνακα
             </button>
           </div>
         </form>
       </div>
 
+      <!-- SETTLEMENTS TABLE -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-850 text-slate-400 text-xs uppercase">
               <tr>
-                <th class="px-5 py-3">Μήνας</th>
+                <th class="px-5 py-3">Μήνας / Περίοδος</th>
+                <th class="px-5 py-3">Είδος</th>
                 <th class="px-5 py-3">Πάρκο</th>
                 <th class="px-5 py-3">MWh</th>
-                <th class="px-5 py-3">Αναμενόμενο (70€)</th>
-                <th class="px-5 py-3">Optimus (€)</th>
-                <th class="px-5 py-3">ΔΑΠΕΕΠ (€)</th>
-                <th class="px-5 py-3">Σύνολο Είσπραξης</th>
-                <th class="px-5 py-3">Διαφορά</th>
+                <th class="px-5 py-3">Τιμή DAM</th>
+                <th class="px-5 py-3">Πίστωση (€)</th>
               </tr>
             </thead>
             <tbody id="finance-body" class="divide-y divide-slate-800">
-              <tr><td colspan="8" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>
+              <tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>
             </tbody>
           </table>
         </div>
@@ -273,7 +289,6 @@
 
     let latestSolisData = null;
 
-    // Auth State
     onAuthStateChanged(auth, (user) => {
       if (user) {
         document.getElementById("login-screen").classList.add("hidden");
@@ -285,7 +300,6 @@
       }
     });
 
-    // Login Form
     document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("email").value.trim();
@@ -300,10 +314,8 @@
       }
     });
 
-    // Logout
     document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
 
-    // Realtime Firestore Listeners
     function startRealtimeListeners() {
       onSnapshot(doc(db, "parks", "solis_500kw"), (snap) => {
         if (!snap.exists()) return;
@@ -316,26 +328,23 @@
       onSnapshot(finQuery, (snapshot) => {
         const tbody = document.getElementById("finance-body");
         if (snapshot.empty) {
-          tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>`;
           return;
         }
         tbody.innerHTML = "";
         snapshot.forEach((docSnap) => {
           const d = docSnap.data();
-          const expected = d.mwh * 70;
-          const totalPaid = d.optimus + d.dapeep;
-          const diff = totalPaid - expected;
-          const diffColor = diff >= -1 ? "text-emerald-400" : "text-red-400";
+          const badgeColor = d.type?.includes("ΔΑΠΕΕΠ") ? "bg-purple-500/20 text-purple-300"
+            : d.type?.includes("Μηνιαία") ? "bg-emerald-500/20 text-emerald-300"
+            : "bg-sky-500/20 text-sky-300";
           tbody.innerHTML += `
             <tr class="hover:bg-slate-850/60">
-              <td class="px-5 py-3 font-medium text-white">${d.month}</td>
+              <td class="px-5 py-3 font-medium text-white">${d.period || d.month}</td>
+              <td class="px-5 py-3"><span class="text-xs px-2 py-0.5 rounded-full ${badgeColor}">${d.type || "Εκκαθάριση"}</span></td>
               <td class="px-5 py-3 text-slate-300">${d.park}</td>
-              <td class="px-5 py-3 text-slate-300">${Number(d.mwh).toFixed(3)}</td>
-              <td class="px-5 py-3 text-slate-300">${expected.toFixed(2)} €</td>
-              <td class="px-5 py-3 text-slate-300">${Number(d.optimus).toFixed(2)} €</td>
-              <td class="px-5 py-3 text-slate-300">${Number(d.dapeep).toFixed(2)} €</td>
-              <td class="px-5 py-3 font-bold text-white">${totalPaid.toFixed(2)} €</td>
-              <td class="px-5 py-3 font-semibold ${diffColor}">${diff >= 0 ? "+" : ""}${diff.toFixed(2)} €</td>
+              <td class="px-5 py-3 text-slate-300">${d.mwh ? Number(d.mwh).toFixed(3) + " MWh" : "-"}</td>
+              <td class="px-5 py-3 text-slate-300">${d.avg_price ? Number(d.avg_price).toFixed(2) + " €" : "-"}</td>
+              <td class="px-5 py-3 font-bold text-emerald-400">${Number(d.total_paid).toFixed(2)} €</td>
             </tr>
           `;
         });
@@ -358,11 +367,7 @@
       }
 
       const outageBanner = document.getElementById("outage-banner");
-      if (data.outage_alert_sent) {
-        outageBanner.classList.remove("hidden");
-      } else {
-        outageBanner.classList.add("hidden");
-      }
+      outageBanner.classList.toggle("hidden", !data.outage_alert_sent);
 
       const pac = Number(data.total_pac_kw || 0);
       const todayKwh = Number(data.total_etoday_kwh || 0);
@@ -417,14 +422,68 @@
       }).join("");
     }
 
+    // Client-side PDF Parser (Optimus & ΔΑΠΕΕΠ)
+    document.getElementById("pdf-upload").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(item => item.str).join(" ") + "\n";
+      }
+
+      const cleanNum = (s) => s ? parseFloat(s.replace(/\./g, "").replace(",", ".")) : 0;
+
+      if (fullText.includes("17587") || fullText.includes("KOUTSOKOSTAS") || fullText.includes("ΚΟΥΤΣΟΚΩΣΤΑΣ")) {
+        document.getElementById("fin-park").value = "KOUTSOKOSTAS STAVROS (Solis)";
+      } else {
+        document.getElementById("fin-park").value = "VAVOULIDIS GEORGIOS (Fronius)";
+      }
+
+      if (fullText.includes("ΔΑΠΕΕΠ")) {
+        document.getElementById("fin-type").value = "ΔΑΠΕΕΠ Ενίσχυση";
+        const m = fullText.match(/(\d{2})\/(\d{4})/);
+        if (m) document.getElementById("fin-month").value = `${m[2]}-${m[1]}`;
+        const amt = fullText.match(/(?:Σύνολο|Πληρωτέο|Καθαρή Αξία)[^\d]*([\d.,]+)/i);
+        if (amt) document.getElementById("fin-total").value = cleanNum(amt[1]);
+      } else if (fullText.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || file.name.includes("OE_SETTLEMENT")) {
+        document.getElementById("fin-type").value = "Optimus Μηνιαία";
+        const p = fullText.match(/(\d{2})\/(\d{2})-\d{2}\/\d{2}\/(\d{4})/);
+        if (p) document.getElementById("fin-month").value = `${p[3]}-${p[2]}`;
+        const mwh = fullText.match(/([\d.,]+)\s*MWh/);
+        if (mwh) document.getElementById("fin-mwh").value = cleanNum(mwh[1]);
+        const pr = fullText.match(/([\d.,]+)\s*€\/?MWh/);
+        if (pr) document.getElementById("fin-price").value = cleanNum(pr[1]);
+        const tot = fullText.match(/Τελική Πίστωση Παραγωγού\s+([\d.,]+)/);
+        if (tot) document.getElementById("fin-total").value = cleanNum(tot[1]);
+      } else if (fullText.includes("Weekly Clearing")) {
+        document.getElementById("fin-type").value = "Optimus Εβδομαδιαία";
+        const p = fullText.match(/(\d{2})\/(\d{2})\/(\d{4})-\d{2}\/\d{2}\/\d{4}/);
+        if (p) document.getElementById("fin-month").value = `${p[3]}-${p[2]}`;
+        const row = fullText.match(/0,500\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+(-?[\d.,]+)\s+([\d.,]+)/);
+        if (row) {
+          document.getElementById("fin-mwh").value = cleanNum(row[1]);
+          document.getElementById("fin-price").value = cleanNum(row[2]);
+          document.getElementById("fin-total").value = cleanNum(row[6]);
+        }
+      }
+      alert("Το PDF διαβάστηκε! Έλεγξε τα πεδία και πάτα '+ Αποθήκευση στον Πίνακα'.");
+    });
+
     document.getElementById("finance-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const month = document.getElementById("fin-month").value;
       await addDoc(collection(db, "settlements"), {
-        month: document.getElementById("fin-month").value,
+        type: document.getElementById("fin-type").value,
+        month: month,
+        period: month,
         park: document.getElementById("fin-park").value,
-        mwh: parseFloat(document.getElementById("fin-mwh").value),
-        optimus: parseFloat(document.getElementById("fin-optimus").value),
-        dapeep: parseFloat(document.getElementById("fin-dapeep").value),
+        mwh: parseFloat(document.getElementById("fin-mwh").value) || 0,
+        avg_price: parseFloat(document.getElementById("fin-price").value) || 0,
+        total_paid: parseFloat(document.getElementById("fin-total").value) || 0,
         created_at: new Date().toISOString()
       });
       e.target.reset();
