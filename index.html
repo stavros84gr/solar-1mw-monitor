@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="el" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1 MW Solar Monitor — Solis & Fronius</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: { 850: '#151e32', 950: '#090d16' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 w-full max-w-md shadow-2xl">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl font-bold">⚡</div>
+        <div>
+          <h1 class="text-xl font-bold text-white">1 MW Solar Monitor</h1>
+          <p class="text-xs text-slate-400">Ιδιωτική Παρακολούθηση Φ/Β Πάρκων</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Email</label>
+          <input type="email" id="email" required placeholder="stavros84@gmail.com"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-850 border border-slate-700 text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Κωδικός Πρόσβασης</label>
+          <input type="password" id="password" required placeholder="••••••••"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-850 border border-slate-700 text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <p id="login-error" class="text-red-400 text-xs hidden"></p>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition cursor-pointer">
+          Είσοδος στο Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD -->
+  <div id="dashboard-screen" class="hidden max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+    
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl">☀️</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg md:text-xl font-bold text-white">1 MW Solar Command Center</h1>
+            <span id="mode-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Φόρτωση...</span>
+          </div>
+          <p id="last-update" class="text-xs text-slate-400">Τελευταία ενημέρωση: --</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="ai-copy-btn"
+          class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+          🤖 Αντιγραφή για AI
+        </button>
+        <button id="logout-btn"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer">
+          Έξοδος
+        </button>
+      </div>
+    </header>
+
+    <!-- OUTAGE ALERT BANNER -->
+    <div id="outage-banner" class="hidden bg-red-950/90 border border-red-500 text-red-100 p-4 rounded-2xl flex items-start gap-3">
+      <span class="text-2xl">🚨</span>
+      <div>
+        <h3 class="font-bold text-red-200">ΠΡΟΣΟΧΗ: Διακοπή Επικοινωνίας στο Πάρκο Solis (500 kW)</h3>
+        <p class="text-xs text-red-300 mt-1">Και τα 5 ενεργά inverters εμφανίζονται εκτός σύνδεσης (Offline) εν ώρα ηλιοφάνειας. Πιθανή πτώση της γενικής ασφάλειας AC στον Υ/Σ.</p>
+      </div>
+    </div>
+
+    <!-- TOTAL 1MW KPI CARDS -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Συνολική Ισχύς (Live)</p>
+        <p id="kpi-pac" class="text-2xl md:text-3xl font-bold text-amber-400 mt-1">-- kW</p>
+        <p class="text-[11px] text-slate-500 mt-1">Εγκατεστημένη: 1.000 kWp</p>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Σημερινή Παραγωγή</p>
+        <p id="kpi-today" class="text-2xl md:text-3xl font-bold text-emerald-400 mt-1">-- kWh</p>
+        <p id="kpi-today-eur" class="text-[11px] text-emerald-500/80 mt-1">Εκτ. Έσοδα: -- €</p>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Μηνιαία Παραγωγή</p>
+        <p id="kpi-month" class="text-2xl md:text-3xl font-bold text-sky-400 mt-1">-- MWh</p>
+        <p id="kpi-month-eur" class="text-[11px] text-sky-500/80 mt-1">Εκτ. Έσοδα: -- €</p>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+        <p class="text-xs text-slate-400">Ενεργά Inverters</p>
+        <p id="kpi-inverters" class="text-2xl md:text-3xl font-bold text-white mt-1">-- / 10</p>
+        <p class="text-[11px] text-slate-500 mt-1">Τιμή Αναφοράς: 70 €/MWh</p>
+      </div>
+    </section>
+
+    <!-- NAVIGATION TABS -->
+    <div class="flex gap-2 border-b border-slate-800 pb-2">
+      <button onclick="switchTab('parks')" id="tab-parks" class="px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950 cursor-pointer">
+        Πάρκα & Inverters
+      </button>
+      <button onclick="switchTab('finance')" id="tab-finance" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white cursor-pointer">
+        Εκκαθαρίσεις ΔΑΠΕΕΠ / Optimus
+      </button>
+    </div>
+
+    <!-- TAB 1: PARKS & INVERTERS -->
+    <div id="view-parks" class="space-y-6">
+      
+      <!-- PARK 1: SOLIS 500kW -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-bold text-white">Πάρκο 1: Solis (499,8 kWp)</h2>
+              <span id="solis-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">Online</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">Plant ID: 105B60 • 5 × Solis-100K-5G (Ενεργά ZILLION)</p>
+          </div>
+          <div class="flex gap-6 text-right">
+            <div>
+              <p class="text-[11px] text-slate-400">Ισχύς Τώρα</p>
+              <p id="solis-pac" class="text-base font-bold text-amber-400">-- kW</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-slate-400">Σήμερα</p>
+              <p id="solis-today" class="text-base font-bold text-emerald-400">-- kWh</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-slate-400">Μήνας</p>
+              <p id="solis-month" class="text-base font-bold text-sky-400">-- MWh</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-850 text-slate-400 text-xs uppercase">
+              <tr>
+                <th class="px-5 py-3">Inverter</th>
+                <th class="px-5 py-3">Κατάσταση</th>
+                <th class="px-5 py-3">Ισχύς (kW)</th>
+                <th class="px-5 py-3">Σήμερα (kWh)</th>
+                <th class="px-5 py-3">Μήνας (kWh)</th>
+                <th class="px-5 py-3">Θερμ.</th>
+              </tr>
+            </thead>
+            <tbody id="solis-inverters-body" class="divide-y divide-slate-800">
+              <tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Αναμονή δεδομένων από Firebase...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PARK 2: FRONIUS 500kW (PHASE 2 PLACEHOLDER) -->
+      <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-lg font-bold text-slate-300">Πάρκο 2: Fronius Tauro (500 kWp)</h2>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Φάση 2 — Αναμονή Ethernet</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">5 × Fronius Tauro ECO 100-3-P • Τοπικό Solar API ενεργό (192.168.0.20x). Θα συνδεθεί αυτόματα μόλις μπει το καλώδιο δικτύου.</p>
+        </div>
+        <div class="text-right">
+          <span class="text-xs text-slate-500">Προγραμματισμένη Ένταξη</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAB 2: FINANCE / DAPEEP & OPTIMUS -->
+    <div id="view-finance" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <h2 class="text-lg font-bold text-white mb-1">Καταχώριση Μηνιαίας Εκκαθάρισης (70 €/MWh)</h2>
+        <p class="text-xs text-slate-400 mb-4">Καταχώρισε τα μηνιαία παραστατικά του ΦοΣΕ (Optimus Energy) και του ΔΑΠΕΕΠ για να ελέγχεις την ακρίβεια των πληρωμών.</p>
+
+        <form id="finance-form" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Μήνας (π.χ. 2026-11)</label>
+            <input type="month" id="fin-month" required class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Πάρκο</label>
+            <select id="fin-park" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white">
+              <option value="Solis (500 kW)">Solis (500 kW)</option>
+              <option value="Fronius (500 kW)">Fronius (500 kW)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Παραγωγή (MWh)</label>
+            <input type="number" step="0.001" id="fin-mwh" required placeholder="π.χ. 48.500" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Πληρωμή Optimus (€)</label>
+            <input type="number" step="0.01" id="fin-optimus" required placeholder="π.χ. 2650.00" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Ενίσχυση ΔΑΠΕΕΠ (€)</label>
+            <input type="number" step="0.01" id="fin-dapeep" required placeholder="π.χ. 745.00" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+          </div>
+          <div class="md:col-span-5 flex justify-end mt-2">
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold cursor-pointer">
+              + Αποθήκευση Εκκαθάρισης
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-850 text-slate-400 text-xs uppercase">
+              <tr>
+                <th class="px-5 py-3">Μήνας</th>
+                <th class="px-5 py-3">Πάρκο</th>
+                <th class="px-5 py-3">MWh</th>
+                <th class="px-5 py-3">Αναμενόμενο (70€)</th>
+                <th class="px-5 py-3">Optimus (€)</th>
+                <th class="px-5 py-3">ΔΑΠΕΕΠ (€)</th>
+                <th class="px-5 py-3">Σύνολο Είσπραξης</th>
+                <th class="px-5 py-3">Διαφορά</th>
+              </tr>
+            </thead>
+            <tbody id="finance-body" class="divide-y divide-slate-800">
+              <tr><td colspan="8" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FIREBASE SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, collection, addDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBI65-oTr2pbSEJr5mL95hQv4D2KAWmWw8",
+      authDomain: "solar-1mw-monitor.firebaseapp.com",
+      projectId: "solar-1mw-monitor",
+      storageBucket: "solar-1mw-monitor.firebasestorage.app",
+      messagingSenderId: "920998616395",
+      appId: "1:920998616395:web:fa420095d1b7a2d82cdcce"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let latestSolisData = null;
+
+    // Auth State
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("dashboard-screen").classList.remove("hidden");
+        startRealtimeListeners();
+      } else {
+        document.getElementById("login-screen").classList.remove("hidden");
+        document.getElementById("dashboard-screen").classList.add("hidden");
+      }
+    });
+
+    // Login Form
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const errEl = document.getElementById("login-error");
+      errEl.classList.add("hidden");
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errEl.textContent = "Λάθος email ή κωδικός πρόσβασης.";
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    // Logout
+    document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+
+    // Realtime Firestore Listeners
+    function startRealtimeListeners() {
+      onSnapshot(doc(db, "parks", "solis_500kw"), (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        latestSolisData = data;
+        renderSolisDashboard(data);
+      });
+
+      const finQuery = query(collection(db, "settlements"), orderBy("month", "desc"));
+      onSnapshot(finQuery, (snapshot) => {
+        const tbody = document.getElementById("finance-body");
+        if (snapshot.empty) {
+          tbody.innerHTML = `<tr><td colspan="8" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = "";
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const expected = d.mwh * 70;
+          const totalPaid = d.optimus + d.dapeep;
+          const diff = totalPaid - expected;
+          const diffColor = diff >= -1 ? "text-emerald-400" : "text-red-400";
+          tbody.innerHTML += `
+            <tr class="hover:bg-slate-850/60">
+              <td class="px-5 py-3 font-medium text-white">${d.month}</td>
+              <td class="px-5 py-3 text-slate-300">${d.park}</td>
+              <td class="px-5 py-3 text-slate-300">${Number(d.mwh).toFixed(3)}</td>
+              <td class="px-5 py-3 text-slate-300">${expected.toFixed(2)} €</td>
+              <td class="px-5 py-3 text-slate-300">${Number(d.optimus).toFixed(2)} €</td>
+              <td class="px-5 py-3 text-slate-300">${Number(d.dapeep).toFixed(2)} €</td>
+              <td class="px-5 py-3 font-bold text-white">${totalPaid.toFixed(2)} €</td>
+              <td class="px-5 py-3 font-semibold ${diffColor}">${diff >= 0 ? "+" : ""}${diff.toFixed(2)} €</td>
+            </tr>
+          `;
+        });
+      });
+    }
+
+    function renderSolisDashboard(data) {
+      // Badge (Mock vs Live)
+      const modeBadge = document.getElementById("mode-badge");
+      if (data.mock_mode) {
+        modeBadge.textContent = "MOCK DATA (Δοκιμή)";
+        modeBadge.className = "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      } else {
+        modeBadge.textContent = "LIVE API";
+        modeBadge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+      }
+
+      // Timestamp
+      if (data.updated_at) {
+        const dt = new Date(data.updated_at);
+        document.getElementById("last-update").textContent = "Τελευταία ενημέρωση: " + dt.toLocaleString("el-GR");
+      }
+
+      // Outage Banner
+      const outageBanner = document.getElementById("outage-banner");
+      if (data.outage_alert_sent) {
+        outageBanner.classList.remove("hidden");
+      } else {
+        outageBanner.classList.add("hidden");
+      }
+
+      // KPIs
+      const pac = Number(data.total_pac_kw || 0);
+      const todayKwh = Number(data.total_etoday_kwh || 0);
+      const monthMwh = Number(data.total_emonth_kwh || 0) / 1000;
+      const online = data.online_inverters ?? 0;
+      const totalInv = data.total_inverters ?? 5;
+
+      document.getElementById("kpi-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("kpi-today").textContent = `${todayKwh.toFixed(1)} kWh`;
+      document.getElementById("kpi-today-eur").textContent = `Εκτ. Έσοδα: ${(todayKwh * 0.07).toFixed(2)} €`;
+      document.getElementById("kpi-month").textContent = `${monthMwh.toFixed(2)} MWh`;
+      document.getElementById("kpi-month-eur").textContent = `Εκτ. Έσοδα: ${(monthMwh * 70).toFixed(2)} €`;
+      document.getElementById("kpi-inverters").textContent = `${online} / ${totalInv + 5}`;
+
+      // Solis Card Header
+      document.getElementById("solis-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("solis-today").textContent = `${todayKwh.toFixed(1)} kWh`;
+      document.getElementById("solis-month").textContent = `${monthMwh.toFixed(2)} MWh`;
+
+      const statusBadge = document.getElementById("solis-status-badge");
+      if (online === totalInv && totalInv > 0) {
+        statusBadge.textContent = `Online (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium";
+      } else if (online > 0) {
+        statusBadge.textContent = `Μερική Σύνδεση (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-medium";
+      } else {
+        statusBadge.textContent = `Offline (0/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+      }
+
+      // Inverters Table
+      const tbody = document.getElementById("solis-inverters-body");
+      const list = data.inverters || [];
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν βρέθηκαν ενεργά inverters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map((inv) => {
+        const badge = inv.online
+          ? `<span class="inline-flex items-center gap-1.5 text-xs text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`
+          : `<span class="inline-flex items-center gap-1.5 text-xs text-red-400"><span class="w-2 h-2 rounded-full bg-red-400"></span>Offline</span>`;
+        return `
+          <tr class="hover:bg-slate-850/60">
+            <td class="px-5 py-3.5 font-medium text-white">${inv.name} <span class="block text-[11px] text-slate-500">${inv.sn}</span></td>
+            <td class="px-5 py-3.5">${badge}</td>
+            <td class="px-5 py-3.5 font-semibold text-amber-400">${Number(inv.pac_kw).toFixed(2)} kW</td>
+            <td class="px-5 py-3.5 text-slate-200">${Number(inv.etoday_kwh).toFixed(1)} kWh</td>
+            <td class="px-5 py-3.5 text-slate-300">${(Number(inv.emonth_kwh) / 1000).toFixed(2)} MWh</td>
+            <td class="px-5 py-3.5 text-slate-400">${Number(inv.temp_c).toFixed(1)} °C</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // Save Finance Settlement
+    document.getElementById("finance-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await addDoc(collection(db, "settlements"), {
+        month: document.getElementById("fin-month").value,
+        park: document.getElementById("fin-park").value,
+        mwh: parseFloat(document.getElementById("fin-mwh").value),
+        optimus: parseFloat(document.getElementById("fin-optimus").value),
+        dapeep: parseFloat(document.getElementById("fin-dapeep").value),
+        created_at: new Date().toISOString()
+      });
+      e.target.reset();
+    });
+
+    // Copy AI Report Prompt
+    document.getElementById("ai-copy-btn").addEventListener("click", () => {
+      if (!latestSolisData) return;
+      const d = latestSolisData;
+      const invSummary = (d.inverters || []).map(i => `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Θερμ. ${i.temp_c}°C`).join("\n");
+      const text = `Ανάλυσε την τρέχουσα εικόνα του Φ/Β πάρκου μου (Solis 500 kW, τιμή αναφοράς 70 €/MWh):\n` +
+        `Ενημέρωση: ${d.updated_at}\n` +
+        `Στιγμιαία Ισχύς: ${d.total_pac_kw} kW | Σημερινή Παραγωγή: ${d.total_etoday_kwh} kWh (~${d.est_revenue_today_eur} €) | Μηνιαία: ${(d.total_emonth_kwh/1000).toFixed(2)} MWh (~${d.est_revenue_month_eur} €)\n` +
+        `Inverters (${d.online_inverters}/${d.total_inverters} Online):\n${invSummary}\n\n` +
+        `Υπάρχει κάποια απόκλιση απόδοσης μεταξύ των inverters ή κάτι που πρέπει να προσέξω;`;
+      navigator.clipboard.writeText(text);
+      const btn = document.getElementById("ai-copy-btn");
+      btn.textContent = "✅ Αντιγράφηκε!";
+      setTimeout(() => btn.textContent = "🤖 Αντιγραφή για AI", 2500);
+    });
+
+    // Tab Switcher
+    window.switchTab = (tab) => {
+      const isParks = tab === "parks";
+      document.getElementById("view-parks").classList.toggle("hidden", !isParks);
+      document.getElementById("view-finance").classList.toggle("hidden", isParks);
+      document.getElementById("tab-parks").className = isParks
+        ? "px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950 cursor-pointer"
+        : "px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white cursor-pointer";
+      document.getElementById("tab-finance").className = !isParks
+        ? "px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950 cursor-pointer"
+        : "px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white cursor-pointer";
+    };
+  </script>
+</body>
+</html>
