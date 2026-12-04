@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>1 MW Solar Monitor — Koutsokostas & Vavoulidis</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -187,30 +188,45 @@
 
     <!-- TAB 2: FINANCE / OPTIMUS & DAPEEP -->
     <div id="view-finance" class="hidden space-y-6">
-      
-      <!-- PDF UPLOAD BOX -->
+
+      <!-- FILTER BAR & UPLOAD -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-bold text-white">Αυτόματη Ανάγνωση PDF (Optimus & ΔΑΠΕΕΠ)</h2>
-          <p class="text-xs text-slate-400 mt-0.5">Επίλεξε το PDF εκκαθάρισης (Εβδομαδιαία/Μηνιαία Optimus ή παραστατικό ΔΑΠΕΕΠ) για αυτόματη συμπλήρωση.</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Φίλτρο Πάρκου</label>
+            <select id="filter-park" class="px-3.5 py-2 rounded-xl bg-slate-850 border border-slate-700 text-xs font-semibold text-white">
+              <option value="ALL">Όλα τα Πάρκα (1 MW)</option>
+              <option value="KOUTSOKOSTAS STAVROS (Solis)">KOUTSOKOSTAS STAVROS (Solis)</option>
+              <option value="VAVOULIDIS GEORGIOS (Fronius)">VAVOULIDIS GEORGIOS (Fronius)</option>
+            </select>
+          </div>
+          <button onclick="toggleManualForm()" class="mt-4 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">
+            + Χειροκίνητη Καταχώριση
+          </button>
         </div>
-        <div>
-          <label class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-2">
-            📄 Επιλογή PDF Εκκαθάρισης
+
+        <div class="flex items-center gap-3">
+          <span id="pdf-status-toast" class="text-xs text-emerald-400 hidden"></span>
+          <label class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center gap-2 shadow-lg shadow-sky-500/10">
+            📄 Ανέβασμα PDF (ΔΑΠΕΕΠ / Optimus)
             <input type="file" id="pdf-upload" accept="application/pdf" class="hidden" />
           </label>
         </div>
       </div>
 
-      <!-- MANUAL / AUTO-FILLED FORM -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+      <!-- COLLAPSIBLE MANUAL / AUTO-FILLED FORM -->
+      <div id="manual-form-box" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-white">Καταχώριση Παραστατικού</h3>
+          <button onclick="toggleManualForm()" class="text-xs text-slate-400 hover:text-white cursor-pointer">✕ Κλείσιμο</button>
+        </div>
         <form id="finance-form" class="grid grid-cols-1 md:grid-cols-6 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Είδος</label>
             <select id="fin-type" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white">
+              <option value="ΔΑΠΕΕΠ Ενίσχυση">ΔΑΠΕΕΠ Ενίσχυση</option>
               <option value="Optimus Μηνιαία">Optimus Μηνιαία</option>
               <option value="Optimus Εβδομαδιαία">Optimus Εβδομαδιαία</option>
-              <option value="ΔΑΠΕΕΠ Ενίσχυση">ΔΑΠΕΕΠ Ενίσχυση</option>
             </select>
           </div>
           <div>
@@ -226,7 +242,7 @@
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Παραγωγή (MWh)</label>
-            <input type="number" step="0.001" id="fin-mwh" value="0" required class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+            <input type="number" step="0.001" id="fin-mwh" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Τιμή DAM (€/MWh)</label>
@@ -234,7 +250,7 @@
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Καθαρή Πίστωση (€)</label>
-            <input type="number" step="0.01" id="fin-total" required placeholder="π.χ. 3686.35" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
+            <input type="number" step="0.01" id="fin-total" required placeholder="π.χ. 745.00" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white" />
           </div>
           <div class="md:col-span-6 flex justify-end mt-2">
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold cursor-pointer">
@@ -244,26 +260,64 @@
         </form>
       </div>
 
-      <!-- SETTLEMENTS TABLE -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-850 text-slate-400 text-xs uppercase">
-              <tr>
-                <th class="px-5 py-3">Μήνας / Περίοδος</th>
-                <th class="px-5 py-3">Είδος</th>
-                <th class="px-5 py-3">Πάρκο</th>
-                <th class="px-5 py-3">MWh</th>
-                <th class="px-5 py-3">Τιμή DAM</th>
-                <th class="px-5 py-3">Πίστωση (€)</th>
-              </tr>
-            </thead>
-            <tbody id="finance-body" class="divide-y divide-slate-800">
-              <tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>
-            </tbody>
-          </table>
+      <!-- FINANCIAL KPI SUMMARY CARDS -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+          <p class="text-xs text-slate-400">Σύνολο Εσόδων (Optimus + ΔΑΠΕΕΠ)</p>
+          <p id="fin-kpi-total" class="text-2xl font-bold text-emerald-400 mt-1">0.00 €</p>
+          <p id="fin-kpi-sub" class="text-[11px] text-slate-500 mt-1">0 εκκαθαρισμένοι μήνες</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+          <p class="text-xs text-slate-400">Πληρωμές ΦοΣΕ (Optimus)</p>
+          <p id="fin-kpi-optimus" class="text-2xl font-bold text-sky-400 mt-1">0.00 €</p>
+          <p class="text-[11px] text-slate-500 mt-1">Μηνιαίες + Ανοιχτές Εβδομάδες</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+          <p class="text-xs text-slate-400">Ενισχύσεις ΔΑΠΕΕΠ</p>
+          <p id="fin-kpi-dapeep" class="text-2xl font-bold text-purple-400 mt-1">0.00 €</p>
+          <p class="text-[11px] text-slate-500 mt-1">Λειτουργική Ενίσχυση (70 €/MWh)</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+          <p class="text-xs text-slate-400">Εκκαθαρισμένη Ενέργεια</p>
+          <p id="fin-kpi-mwh" class="text-2xl font-bold text-amber-400 mt-1">0.00 MWh</p>
+          <p id="fin-kpi-avg" class="text-[11px] text-slate-500 mt-1">Μέση Τιμή DAM: -- €/MWh</p>
+        </div>
+      </section>
+
+      <!-- COMPARATIVE CHART (OPTIMUS VS DAPEEP & MWH) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-white">Συγκριτικό Γράφημα Μηνιαίων Εσόδων & Παραγωγής</h3>
+            <p class="text-xs text-slate-400">Σύγκριση εσόδων Optimus Energy (αγορά DAM) έναντι ΔΑΠΕΕΠ ανά μήνα</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <span class="flex items-center gap-1.5 text-sky-400"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Optimus (€)</span>
+            <span class="flex items-center gap-1.5 text-purple-400"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>ΔΑΠΕΕΠ (€)</span>
+            <span class="flex items-center gap-1.5 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Παραγωγή (MWh)</span>
+          </div>
+        </div>
+        <div class="h-64 w-full">
+          <canvas id="finance-chart"></canvas>
         </div>
       </div>
+
+      <!-- GROUPED BY MONTH ACCORDIONS -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-white">Αναλυτικές Εκκαθαρίσεις ανά Μήνα</h3>
+          <span class="text-xs text-slate-400">Πάτα σε έναν μήνα για άνοιγμα / κλείσιμο εβδομάδων</span>
+        </div>
+        <div id="monthly-accordions" class="space-y-3">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">
+            Φόρτωση εκκαθαρίσεων...
+          </div>
+        </div>
+      </div>
+
     </div>
 
   </div>
@@ -272,7 +326,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, onSnapshot, collection, addDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, doc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBI65-oTr2pbSEJr5mL95hQv4D2KAWmWw8",
@@ -288,6 +342,21 @@
     const db = getFirestore(app);
 
     let latestSolisData = null;
+    let allSettlements = [];
+    let financeChartInstance = null;
+    const openMonths = new Set();
+
+    const GREEK_MONTHS = {
+      "01": "Ιανουάριος", "02": "Φεβρουάριος", "03": "Μάρτιος", "04": "Απρίλιος",
+      "05": "Μάιος", "06": "Ιούνιος", "07": "Ιούλιος", "08": "Αύγουστος",
+      "09": "Σεπτέμβριος", "10": "Οκτώβριος", "11": "Νοέμβριος", "12": "Δεκέμβριος"
+    };
+
+    function formatMonthName(ym) {
+      if (!ym || !ym.includes("-")) return ym || "Άγνωστος Μήνας";
+      const [y, m] = ym.split("-");
+      return `${GREEK_MONTHS[m] || m} ${y}`;
+    }
 
     onAuthStateChanged(auth, (user) => {
       if (user) {
@@ -315,6 +384,7 @@
     });
 
     document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+    document.getElementById("filter-park").addEventListener("change", () => renderFinanceView());
 
     function startRealtimeListeners() {
       onSnapshot(doc(db, "parks", "solis_500kw"), (snap) => {
@@ -326,30 +396,318 @@
 
       const finQuery = query(collection(db, "settlements"), orderBy("month", "desc"));
       onSnapshot(finQuery, (snapshot) => {
-        const tbody = document.getElementById("finance-body");
-        if (snapshot.empty) {
-          tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις ακόμα.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = "";
+        allSettlements = [];
         snapshot.forEach((docSnap) => {
-          const d = docSnap.data();
-          const badgeColor = d.type?.includes("ΔΑΠΕΕΠ") ? "bg-purple-500/20 text-purple-300"
-            : d.type?.includes("Μηνιαία") ? "bg-emerald-500/20 text-emerald-300"
-            : "bg-sky-500/20 text-sky-300";
-          tbody.innerHTML += `
-            <tr class="hover:bg-slate-850/60">
-              <td class="px-5 py-3 font-medium text-white">${d.period || d.month}</td>
-              <td class="px-5 py-3"><span class="text-xs px-2 py-0.5 rounded-full ${badgeColor}">${d.type || "Εκκαθάριση"}</span></td>
-              <td class="px-5 py-3 text-slate-300">${d.park}</td>
-              <td class="px-5 py-3 text-slate-300">${d.mwh ? Number(d.mwh).toFixed(3) + " MWh" : "-"}</td>
-              <td class="px-5 py-3 text-slate-300">${d.avg_price ? Number(d.avg_price).toFixed(2) + " €" : "-"}</td>
-              <td class="px-5 py-3 font-bold text-emerald-400">${Number(d.total_paid).toFixed(2)} €</td>
-            </tr>
-          `;
+          allSettlements.push({ id: docSnap.id, ...docSnap.data() });
         });
+        if (allSettlements.length > 0 && openMonths.size === 0) {
+          openMonths.add(allSettlements[0].month);
+        }
+        renderFinanceView();
       });
     }
+
+    function renderFinanceView() {
+      const selectedPark = document.getElementById("filter-park").value;
+      const filtered = selectedPark === "ALL"
+        ? allSettlements
+        : allSettlements.filter(s => s.park === selectedPark);
+
+      // Ομαδοποίηση ανά μήνα (YYYY-MM)
+      const byMonth = {};
+      for (const item of filtered) {
+        const mKey = item.month || "Άγνωστο";
+        if (!byMonth[mKey]) {
+          byMonth[mKey] = {
+            month: mKey,
+            items: [],
+            monthlyOpt: [],
+            weeklyOpt: [],
+            dapeep: []
+          };
+        }
+        byMonth[mKey].items.push(item);
+        if (item.type?.includes("ΔΑΠΕΕΠ")) byMonth[mKey].dapeep.push(item);
+        else if (item.type?.includes("Μηνιαία")) byMonth[mKey].monthlyOpt.push(item);
+        else byMonth[mKey].weeklyOpt.push(item);
+      }
+
+      const sortedMonths = Object.keys(byMonth).sort((a, b) => b.localeCompare(a));
+
+      // Υπολογισμός KPIs & δεδομένων γραφήματος
+      let grandOptimus = 0;
+      let grandDapeep = 0;
+      let grandMwh = 0;
+      let weightedPriceSum = 0;
+      let pricedMwhSum = 0;
+
+      const chartLabels = [];
+      const chartOptimus = [];
+      const chartDapeep = [];
+      const chartMwh = [];
+
+      const monthSummaries = sortedMonths.map(mKey => {
+        const grp = byMonth[mKey];
+        const hasMonthly = grp.monthlyOpt.length > 0;
+
+        // Αν υπάρχει Μηνιαία Optimus, αυτή είναι το οριστικό σύνολο Optimus του μήνα.
+        // Αν δεν έχει εκδοθεί ακόμα (τρέχων μήνας), παίρνουμε το άθροισμα των εβδομαδιαίων!
+        const optEur = hasMonthly
+          ? grp.monthlyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0)
+          : grp.weeklyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
+
+        const optMwh = hasMonthly
+          ? grp.monthlyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0)
+          : grp.weeklyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0);
+
+        const dapEur = grp.dapeep.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
+
+        const weeklySumEur = grp.weeklyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
+        const weeklySumMwh = grp.weeklyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0);
+
+        // Υπολογισμός σταθμισμένης μέσης τιμής DAM
+        const sourceForPrice = hasMonthly ? grp.monthlyOpt : grp.weeklyOpt;
+        for (const r of sourceForPrice) {
+          const m = Number(r.mwh || 0);
+          const p = Number(r.avg_price || 0);
+          if (m > 0 && p > 0) {
+            weightedPriceSum += m * p;
+            pricedMwhSum += m;
+          }
+        }
+
+        grandOptimus += optEur;
+        grandDapeep += dapEur;
+        grandMwh += optMwh;
+
+        return {
+          mKey,
+          grp,
+          hasMonthly,
+          optEur,
+          optMwh,
+          dapEur,
+          totalEur: optEur + dapEur,
+          weeklySumEur,
+          weeklySumMwh
+        };
+      });
+
+      // Ενημέρωση 4 KPI Cards
+      document.getElementById("fin-kpi-total").textContent = `${(grandOptimus + grandDapeep).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-kpi-sub").textContent = `${sortedMonths.length} μήνες στο ιστορικό`;
+      document.getElementById("fin-kpi-optimus").textContent = `${grandOptimus.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-kpi-dapeep").textContent = `${grandDapeep.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-kpi-mwh").textContent = `${grandMwh.toFixed(3)} MWh`;
+      const avgDam = pricedMwhSum > 0 ? (weightedPriceSum / pricedMwhSum).toFixed(2) : "--";
+      document.getElementById("fin-kpi-avg").textContent = `Μέση Τιμή DAM: ${avgDam} €/MWh`;
+
+      // Χρονολογική σειρά (παλαιότερο -> νεότερο) για το γράφημα
+      const chrono = [...monthSummaries].reverse();
+      for (const s of chrono) {
+        chartLabels.push(formatMonthName(s.mKey));
+        chartOptimus.push(+s.optEur.toFixed(2));
+        chartDapeep.push(+s.dapEur.toFixed(2));
+        chartMwh.push(+s.optMwh.toFixed(3));
+      }
+      renderFinanceChart(chartLabels, chartOptimus, chartDapeep, chartMwh);
+
+      // Απόδοση Accordions ανά Μήνα
+      const container = document.getElementById("monthly-accordions");
+      if (monthSummaries.length === 0) {
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις για το επιλεγμένο φίλτρο.</div>`;
+        return;
+      }
+
+      container.innerHTML = monthSummaries.map(s => {
+        const isOpen = openMonths.has(s.mKey);
+        const statusBadge = s.hasMonthly
+          ? `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Οριστική Μηνιαία</span>`
+          : `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Εβδομαδιαίες (Εκκρεμεί Μηνιαία)</span>`;
+
+        // Ταξινόμηση γραμμών μέσα στον μήνα: πρώτα Μηνιαία & ΔΑΠΕΕΠ, μετά Εβδομαδιαίες
+        const sortedRows = [
+          ...s.grp.monthlyOpt,
+          ...s.grp.dapeep,
+          ...s.grp.weeklyOpt.sort((a, b) => (b.period || "").localeCompare(a.period || ""))
+        ];
+
+        const rowsHtml = sortedRows.map(d => {
+          const isMonthly = d.type?.includes("Μηνιαία");
+          const isDapeep = d.type?.includes("ΔΑΠΕΕΠ");
+          const rowBg = isMonthly ? "bg-emerald-950/20" : isDapeep ? "bg-purple-950/20" : "hover:bg-slate-850/60";
+          const badge = isDapeep
+            ? `<span class="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-medium">ΔΑΠΕΕΠ Ενίσχυση</span>`
+            : isMonthly
+            ? `<span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium">Optimus Μηνιαία</span>`
+            : `<span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300">Optimus Εβδομαδιαία</span>`;
+
+          return `
+            <tr class="${rowBg}">
+              <td class="px-5 py-3 font-medium text-white">${d.period || d.month}</td>
+              <td class="px-5 py-3">${badge}</td>
+              <td class="px-5 py-3 text-slate-300 text-xs">${d.park}</td>
+              <td class="px-5 py-3 text-slate-200">${Number(d.mwh) > 0 ? Number(d.mwh).toFixed(3) + " MWh" : "—"}</td>
+              <td class="px-5 py-3 text-slate-300">${Number(d.avg_price) > 0 ? Number(d.avg_price).toFixed(2) + " €" : "—"}</td>
+              <td class="px-5 py-3 font-bold ${isDapeep ? 'text-purple-400' : 'text-emerald-400'}">${Number(d.total_paid).toFixed(2)} €</td>
+              <td class="px-4 py-3 text-right">
+                <button onclick="deleteSettlement('${d.id}')" title="Διαγραφή εγγραφής" class="text-slate-500 hover:text-red-400 text-xs cursor-pointer">🗑️</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        // Γραμμή ελέγχου αθροίσματος εβδομάδων
+        const weeklyFooter = s.grp.weeklyOpt.length > 0 ? `
+          <tr class="bg-slate-850/90 text-xs border-t border-slate-700">
+            <td colspan="3" class="px-5 py-2.5 text-slate-400 font-medium">
+              Άθροισμα ${s.grp.weeklyOpt.length} εβδομαδιαίων εκκαθαρίσεων (${s.weeklySumMwh.toFixed(3)} MWh)
+            </td>
+            <td class="px-5 py-2.5 font-semibold text-slate-200">${s.weeklySumMwh.toFixed(3)} MWh</td>
+            <td class="px-5 py-2.5 text-slate-400">—</td>
+            <td class="px-5 py-2.5 font-bold text-sky-400">${s.weeklySumEur.toFixed(2)} €</td>
+            <td></td>
+          </tr>
+        ` : "";
+
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <button onclick="toggleMonthAccordion('${s.mKey}')" class="w-full p-5 flex flex-wrap items-center justify-between gap-4 text-left hover:bg-slate-850/50 transition cursor-pointer">
+              <div class="flex items-center gap-3">
+                <span class="text-slate-400 text-sm transition-transform ${isOpen ? 'rotate-90' : ''}">▶</span>
+                <div>
+                  <div class="flex items-center gap-2.5">
+                    <h4 class="text-base font-bold text-white">${formatMonthName(s.mKey)}</h4>
+                    ${statusBadge}
+                  </div>
+                  <p class="text-xs text-slate-400 mt-0.5">${s.grp.items.length} παραστατικά • Παραγωγή: <strong class="text-slate-200">${s.optMwh.toFixed(3)} MWh</strong></p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-6 text-right">
+                <div>
+                  <p class="text-[11px] text-slate-400">Optimus</p>
+                  <p class="text-sm font-bold text-sky-400">${s.optEur.toFixed(2)} €</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-slate-400">ΔΑΠΕΕΠ</p>
+                  <p class="text-sm font-bold text-purple-400">${s.dapEur.toFixed(2)} €</p>
+                </div>
+                <div class="pl-4 border-l border-slate-800">
+                  <p class="text-[11px] text-slate-400">Σύνολο Μήνα</p>
+                  <p class="text-base font-bold text-emerald-400">${s.totalEur.toFixed(2)} €</p>
+                </div>
+              </div>
+            </button>
+
+            <div class="${isOpen ? '' : 'hidden'} border-t border-slate-800 overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-850 text-slate-400 text-[11px] uppercase">
+                  <tr>
+                    <th class="px-5 py-2.5">Περίοδος</th>
+                    <th class="px-5 py-2.5">Είδος</th>
+                    <th class="px-5 py-2.5">Πάρκο</th>
+                    <th class="px-5 py-2.5">Ενέργεια</th>
+                    <th class="px-5 py-2.5">Τιμή DAM</th>
+                    <th class="px-5 py-2.5">Καθαρή Πίστωση</th>
+                    <th class="px-4 py-2.5"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">
+                  ${rowsHtml}
+                  ${weeklyFooter}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderFinanceChart(labels, optimusData, dapeepData, mwhData) {
+      const ctx = document.getElementById("finance-chart");
+      if (!ctx) return;
+      if (financeChartInstance) financeChartInstance.destroy();
+
+      financeChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Optimus (€)",
+              data: optimusData,
+              backgroundColor: "rgba(56, 189, 248, 0.85)",
+              borderRadius: 6,
+              yAxisID: "y"
+            },
+            {
+              label: "ΔΑΠΕΕΠ (€)",
+              data: dapeepData,
+              backgroundColor: "rgba(192, 132, 252, 0.85)",
+              borderRadius: 6,
+              yAxisID: "y"
+            },
+            {
+              label: "Παραγωγή (MWh)",
+              data: mwhData,
+              type: "line",
+              borderColor: "#fbbf24",
+              backgroundColor: "#fbbf24",
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 4,
+              yAxisID: "y1"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#0f172a",
+              borderColor: "#334155",
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: "rgba(51, 65, 85, 0.3)" },
+              ticks: { color: "#94a3b8", font: { size: 11 } }
+            },
+            y: {
+              type: "linear",
+              position: "left",
+              grid: { color: "rgba(51, 65, 85, 0.3)" },
+              ticks: { color: "#94a3b8", callback: v => v + " €" }
+            },
+            y1: {
+              type: "linear",
+              position: "right",
+              grid: { drawOnChartArea: false },
+              ticks: { color: "#fbbf24", callback: v => v + " MWh" }
+            }
+          }
+        }
+      });
+    }
+
+    window.toggleMonthAccordion = (mKey) => {
+      if (openMonths.has(mKey)) openMonths.delete(mKey);
+      else openMonths.add(mKey);
+      renderFinanceView();
+    };
+
+    window.toggleManualForm = () => {
+      document.getElementById("manual-form-box").classList.toggle("hidden");
+    };
+
+    window.deleteSettlement = async (id) => {
+      await deleteDoc(doc(db, "settlements", id));
+    };
 
     function renderSolisDashboard(data) {
       const modeBadge = document.getElementById("mode-badge");
@@ -436,6 +794,7 @@
       }
 
       const cleanNum = (s) => s ? parseFloat(s.replace(/\./g, "").replace(",", ".")) : 0;
+      document.getElementById("manual-form-box").classList.remove("hidden");
 
       if (fullText.includes("17587") || fullText.includes("KOUTSOKOSTAS") || fullText.includes("ΚΟΥΤΣΟΚΩΣΤΑΣ")) {
         document.getElementById("fin-park").value = "KOUTSOKOSTAS STAVROS (Solis)";
@@ -455,8 +814,8 @@
         if (p) document.getElementById("fin-month").value = `${p[3]}-${p[2]}`;
         const mwh = fullText.match(/([\d.,]+)\s*MWh/);
         if (mwh) document.getElementById("fin-mwh").value = cleanNum(mwh[1]);
-        const pr = fullText.match(/([\d.,]+)\s*€\/?MWh/);
-        if (pr) document.getElementById("fin-price").value = cleanNum(pr[1]);
+        const pr = fullText.match(/(\d+,\d{5,6})/);
+        if (pr) document.getElementById("fin-price").value = cleanNum(pr[1]).toFixed(2);
         const tot = fullText.match(/Τελική Πίστωση Παραγωγού\s+([\d.,]+)/);
         if (tot) document.getElementById("fin-total").value = cleanNum(tot[1]);
       } else if (fullText.includes("Weekly Clearing")) {
@@ -470,7 +829,11 @@
           document.getElementById("fin-total").value = cleanNum(row[6]);
         }
       }
-      alert("Το PDF διαβάστηκε! Έλεγξε τα πεδία και πάτα '+ Αποθήκευση στον Πίνακα'.");
+
+      const toast = document.getElementById("pdf-status-toast");
+      toast.textContent = "✅ Το PDF διαβάστηκε! Έλεγξε τα πεδία & πάτα Αποθήκευση.";
+      toast.classList.remove("hidden");
+      setTimeout(() => toast.classList.add("hidden"), 5000);
     });
 
     document.getElementById("finance-form").addEventListener("submit", async (e) => {
@@ -486,7 +849,9 @@
         total_paid: parseFloat(document.getElementById("fin-total").value) || 0,
         created_at: new Date().toISOString()
       });
+      openMonths.add(month);
       e.target.reset();
+      document.getElementById("manual-form-box").classList.add("hidden");
     });
 
     document.getElementById("ai-copy-btn").addEventListener("click", () => {
