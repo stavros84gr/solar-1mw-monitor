@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1 MW Solar Monitor — Solis & Fronius</title>
+  <title>1 MW Solar Monitor — Koutsokostas & Vavoulidis</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -27,7 +27,7 @@
         <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl font-bold">⚡</div>
         <div>
           <h1 class="text-xl font-bold text-white">1 MW Solar Monitor</h1>
-          <p class="text-xs text-slate-400">Ιδιωτική Παρακολούθηση Φ/Β Πάρκων</p>
+          <p class="text-xs text-slate-400">Koutsokostas Stavros • Vavoulidis Georgios</p>
         </div>
       </div>
 
@@ -83,7 +83,7 @@
     <div id="outage-banner" class="hidden bg-red-950/90 border border-red-500 text-red-100 p-4 rounded-2xl flex items-start gap-3">
       <span class="text-2xl">🚨</span>
       <div>
-        <h3 class="font-bold text-red-200">ΠΡΟΣΟΧΗ: Διακοπή Επικοινωνίας στο Πάρκο Solis (500 kW)</h3>
+        <h3 class="font-bold text-red-200">ΠΡΟΣΟΧΗ: Διακοπή Επικοινωνίας — KOUTSOKOSTAS STAVROS (Solis 500 kW)</h3>
         <p class="text-xs text-red-300 mt-1">Και τα 5 ενεργά inverters εμφανίζονται εκτός σύνδεσης (Offline) εν ώρα ηλιοφάνειας. Πιθανή πτώση της γενικής ασφάλειας AC στον Υ/Σ.</p>
       </div>
     </div>
@@ -128,12 +128,12 @@
     <!-- TAB 1: PARKS & INVERTERS -->
     <div id="view-parks" class="space-y-6">
       
-      <!-- PARK 1: SOLIS 500kW -->
+      <!-- PARK 1: KOUTSOKOSTAS STAVROS (SOLIS 500kW) -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
         <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2">
-              <h2 class="text-lg font-bold text-white">Πάρκο 1: Solis (499,8 kWp)</h2>
+              <h2 class="text-lg font-bold text-white">KOUTSOKOSTAS STAVROS — Solis (499,8 kWp)</h2>
               <span id="solis-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">Online</span>
             </div>
             <p class="text-xs text-slate-400 mt-0.5">Plant ID: 105B60 • 5 × Solis-100K-5G (Ενεργά ZILLION)</p>
@@ -173,11 +173,11 @@
         </div>
       </div>
 
-      <!-- PARK 2: FRONIUS 500kW (PHASE 2 PLACEHOLDER) -->
+      <!-- PARK 2: VAVOULIDIS GEORGIOS (FRONIUS 500kW) -->
       <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
-            <h2 class="text-lg font-bold text-slate-300">Πάρκο 2: Fronius Tauro (500 kWp)</h2>
+            <h2 class="text-lg font-bold text-slate-300">VAVOULIDIS GEORGIOS — Fronius Tauro (500 kWp)</h2>
             <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Φάση 2 — Αναμονή Ethernet</span>
           </div>
           <p class="text-xs text-slate-500 mt-1">5 × Fronius Tauro ECO 100-3-P • Τοπικό Solar API ενεργό (192.168.0.20x). Θα συνδεθεί αυτόματα μόλις μπει το καλώδιο δικτύου.</p>
@@ -203,8 +203,8 @@
           <div>
             <label class="block text-xs text-slate-400 mb-1">Πάρκο</label>
             <select id="fin-park" class="w-full px-3 py-2 rounded-xl bg-slate-850 border border-slate-700 text-sm text-white">
-              <option value="Solis (500 kW)">Solis (500 kW)</option>
-              <option value="Fronius (500 kW)">Fronius (500 kW)</option>
+              <option value="KOUTSOKOSTAS STAVROS (Solis)">KOUTSOKOSTAS STAVROS (Solis)</option>
+              <option value="VAVOULIDIS GEORGIOS (Fronius)">VAVOULIDIS GEORGIOS (Fronius)</option>
             </select>
           </div>
           <div>
@@ -343,7 +343,6 @@
     }
 
     function renderSolisDashboard(data) {
-      // Badge (Mock vs Live)
       const modeBadge = document.getElementById("mode-badge");
       if (data.mock_mode) {
         modeBadge.textContent = "MOCK DATA (Δοκιμή)";
@@ -353,13 +352,11 @@
         modeBadge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
       }
 
-      // Timestamp
       if (data.updated_at) {
         const dt = new Date(data.updated_at);
         document.getElementById("last-update").textContent = "Τελευταία ενημέρωση: " + dt.toLocaleString("el-GR");
       }
 
-      // Outage Banner
       const outageBanner = document.getElementById("outage-banner");
       if (data.outage_alert_sent) {
         outageBanner.classList.remove("hidden");
@@ -367,7 +364,6 @@
         outageBanner.classList.add("hidden");
       }
 
-      // KPIs
       const pac = Number(data.total_pac_kw || 0);
       const todayKwh = Number(data.total_etoday_kwh || 0);
       const monthMwh = Number(data.total_emonth_kwh || 0) / 1000;
@@ -381,7 +377,6 @@
       document.getElementById("kpi-month-eur").textContent = `Εκτ. Έσοδα: ${(monthMwh * 70).toFixed(2)} €`;
       document.getElementById("kpi-inverters").textContent = `${online} / ${totalInv + 5}`;
 
-      // Solis Card Header
       document.getElementById("solis-pac").textContent = `${pac.toFixed(2)} kW`;
       document.getElementById("solis-today").textContent = `${todayKwh.toFixed(1)} kWh`;
       document.getElementById("solis-month").textContent = `${monthMwh.toFixed(2)} MWh`;
@@ -398,7 +393,6 @@
         statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
       }
 
-      // Inverters Table
       const tbody = document.getElementById("solis-inverters-body");
       const list = data.inverters || [];
       if (list.length === 0) {
@@ -423,7 +417,6 @@
       }).join("");
     }
 
-    // Save Finance Settlement
     document.getElementById("finance-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       await addDoc(collection(db, "settlements"), {
@@ -437,12 +430,11 @@
       e.target.reset();
     });
 
-    // Copy AI Report Prompt
     document.getElementById("ai-copy-btn").addEventListener("click", () => {
       if (!latestSolisData) return;
       const d = latestSolisData;
       const invSummary = (d.inverters || []).map(i => `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Θερμ. ${i.temp_c}°C`).join("\n");
-      const text = `Ανάλυσε την τρέχουσα εικόνα του Φ/Β πάρκου μου (Solis 500 kW, τιμή αναφοράς 70 €/MWh):\n` +
+      const text = `Ανάλυσε την τρέχουσα εικόνα του Φ/Β πάρκου KOUTSOKOSTAS STAVROS (Solis 500 kW, τιμή αναφοράς 70 €/MWh):\n` +
         `Ενημέρωση: ${d.updated_at}\n` +
         `Στιγμιαία Ισχύς: ${d.total_pac_kw} kW | Σημερινή Παραγωγή: ${d.total_etoday_kwh} kWh (~${d.est_revenue_today_eur} €) | Μηνιαία: ${(d.total_emonth_kwh/1000).toFixed(2)} MWh (~${d.est_revenue_month_eur} €)\n` +
         `Inverters (${d.online_inverters}/${d.total_inverters} Online):\n${invSummary}\n\n` +
@@ -453,7 +445,6 @@
       setTimeout(() => btn.textContent = "🤖 Αντιγραφή για AI", 2500);
     });
 
-    // Tab Switcher
     window.switchTab = (tab) => {
       const isParks = tab === "parks";
       document.getElementById("view-parks").classList.toggle("hidden", !isParks);
