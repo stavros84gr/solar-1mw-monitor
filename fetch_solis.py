@@ -38,42 +38,48 @@ def init_firebase():
         firebase_admin.initialize_app(cred)
     return firestore.client()
 
-# --- ΥΠΟΓΡΑΦΗ SOLISCLOUD API (MD5 + HMAC-SHA1) ---
-def solis_request(endpoint: str, payload: dict) -> dict:
-    body_str = json.dumps(payload, separators=(',', ':'))
-    
-    md5_hash = hashlib.md5(body_str.encode('utf-8')).digest()
-    content_md5 = base64.b64encode(md5_hash).decode('utf-8')
-    
-    gmt_date = datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
-    content_type = "application/json"
-    
-    string_to_sign = f"POST\n{content_md5}\n{content_type}\n{gmt_date}\n{endpoint}"
-    
-    signature = base64.b64encode(
-        hmac.new(
-            SOLIS_KEY_SECRET.encode('utf-8'),
-            string_to_sign.encode('utf-8'),
-            hashlib.sha1
-        ).digest()
-    ).decode('utf-8')
-    
-    headers = {
-        "Content-Type": content_type,
-        "Content-MD5": content_md5,
-        "Date": gmt_date,
-        "Authorization": f"API {SOLIS_KEY_ID}:{signature}"
-    }
-    
-    url = f"{SOLIS_API_URL}{endpoint}"
-    response = requests.post(url, data=body_str, headers=headers, timeout=20)
-    if response.status_code != 200:
-        raise RuntimeError(f"HTTP {response.status_code} από {url}: {response.text}")
-    
-    data = response.json()
-    if not data.get("success") or data.get("data") is None:
-        raise RuntimeError(f"Solis API Error ({endpoint}): {json.dumps(data, ensure_ascii=False)}")
-    return data
+# --- ΥΠΟΓΡΑΦΗ SOLISCLOUD API ΜΕ AUTO-RETRY ---
+def solis_request(endpoint: str, payload: dict, retries: int = 3) -> dict:
+    last_err = None
+    for attempt in range(1, retries + 1):
+        try:
+            body_str = json.dumps(payload, separators=(',', ':'))
+            md5_hash = hashlib.md5(body_str.encode('utf-8')).digest()
+            content_md5 = base64.b64encode(md5_hash).decode('utf-8')
+            
+            gmt_date = datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
+            content_type = "application/json"
+            
+            string_to_sign = f"POST\n{content_md5}\n{content_type}\n{gmt_date}\n{endpoint}"
+            signature = base64.b64encode(
+                hmac.new(
+                    SOLIS_KEY_SECRET.encode('utf-8'),
+                    string_to_sign.encode('utf-8'),
+                    hashlib.sha1
+                ).digest()
+            ).decode('utf-8')
+            
+            headers = {
+                "Content-Type": content_type,
+                "Content-MD5": content_md5,
+                "Date": gmt_date,
+                "Authorization": f"API {SOLIS_KEY_ID}:{signature}"
+            }
+            
+            url = f"{SOLIS_API_URL}{endpoint}"
+            response = requests.post(url, data=body_str, headers=headers, timeout=25)
+            if response.status_code != 200:
+                raise RuntimeError(f"HTTP {response.status_code} από {url}: {response.text}")
+            
+            data = response.json()
+            if not data.get("success") or data.get("data") is None:
+                raise RuntimeError(f"Solis API Error ({endpoint}): {json.dumps(data, ensure_ascii=False)}")
+            return data
+        except Exception as e:
+            last_err = e
+            if attempt < retries:
+                time.sleep(1.2 * attempt)
+    raise last_err
 
 def pick_float(d: dict, keys: list, default: float = 0.0) -> float:
     for k in keys:
@@ -92,7 +98,7 @@ def get_inverter_detail(inv_id: str, inv_sn: str) -> dict:
             payload["id"] = str(inv_id)
         if inv_sn:
             payload["sn"] = str(inv_sn)
-        res = solis_request("/v1/api/inverterDetail", payload)
+        res = solis_request("/v1/api/inverterDetail", payload, retries=3)
         return res.get("data") or {}
     except Exception as e:
         print(f"Προειδοποίηση inverterDetail ({inv_sn}): {e}")
@@ -106,13 +112,14 @@ def get_station_history(station_id: str, now_athens: datetime) -> dict:
 
     # 1. Ημερήσια παραγωγή τρέχοντος μήνα (kWh)
     try:
+        time.sleep(0.6)
         month_str = now_athens.strftime("%Y-%m")
         res_day = solis_request("/v1/api/stationDayEnergyList", {
             "id": str(station_id),
             "money": "EUR",
             "time": month_str,
             "timeZone": 2
-        })
+        }, retries=3)
         day_records = res_day.get("data") or []
         if isinstance(day_records, dict):
             day_records = day_records.get("records", [])
@@ -130,12 +137,13 @@ def get_station_history(station_id: str, now_athens: datetime) -> dict:
 
     # 2. Μηνιαία παραγωγή τρέχοντος έτους (kWh)
     try:
+        time.sleep(0.6)
         year_str = now_athens.strftime("%Y")
         res_month = solis_request("/v1/api/stationMonthEnergyList", {
             "id": str(station_id),
             "money": "EUR",
             "time": year_str
-        })
+        }, retries=3)
         month_records = res_month.get("data") or []
         if isinstance(month_records, dict):
             month_records = month_records.get("records", [])
@@ -153,10 +161,14 @@ def get_station_history(station_id: str, now_athens: datetime) -> dict:
 
     # 3. Ετήσια παραγωγή όλων των ετών (kWh)
     try:
+        time.sleep(0.6)
+        year_str = now_athens.strftime("%Y")
         res_year = solis_request("/v1/api/stationYearEnergyList", {
             "id": str(station_id),
-            "money": "EUR"
-        })
+            "money": "EUR",
+            "time": year_str,
+            "timeZone": 2
+        }, retries=3)
         year_records = res_year.get("data") or []
         if isinstance(year_records, dict):
             year_records = year_records.get("records", [])
@@ -197,6 +209,7 @@ def get_solis_data(now_athens: datetime):
         station_id = str(target_station.get("id", ""))
         inv_payload["stationId"] = station_id
 
+    time.sleep(0.5)
     res = solis_request("/v1/api/inverterList", inv_payload)
     records = res.get("data", {}).get("page", {}).get("records", [])
 
@@ -210,6 +223,7 @@ def get_solis_data(now_athens: datetime):
 
     enriched_list = []
     for inv in final_list:
+        time.sleep(0.5)
         detail = get_inverter_detail(inv.get("id", ""), inv.get("sn", ""))
         enriched_list.append({**inv, **detail})
 
@@ -352,6 +366,14 @@ def main():
         )
         was_alert_sent = False
 
+    # Διατηρούμε παλιό history αν κάποιο endpoint της Solis δεν απάντησε προσωρινά
+    old_history = prev_doc.get("history") or {}
+    merged_history = {
+        "daily": history["daily"] if history["daily"] else old_history.get("daily", []),
+        "monthly": history["monthly"] if history["monthly"] else old_history.get("monthly", []),
+        "yearly": history["yearly"] if history["yearly"] else old_history.get("yearly", []),
+    }
+
     # --- ΑΠΟΘΗΚΕΥΣΗ ΣΤΟ FIRESTORE ---
     park_data = {
         "park_id": "solis_500kw",
@@ -370,7 +392,7 @@ def main():
         "est_revenue_month_eur": round(total_emonth_kwh * 0.07, 2),
         "outage_alert_sent": was_alert_sent,
         "inverters": processed_inverters,
-        "history": history
+        "history": merged_history
     }
 
     park_ref.set(park_data, merge=True)
