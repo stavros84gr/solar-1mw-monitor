@@ -95,19 +95,21 @@ def get_inverter_detail(inv_id: str, inv_sn: str) -> dict:
             payload["id"] = str(inv_id)
         if inv_sn:
             payload["sn"] = str(inv_sn)
-        res = solis_request("/v1/api/inverterDetail", payload, retries=3)
-        return res.get("data") or {}
-    except Exception as e:
-        print(f"Προειδοποίηση inverterDetail ({inv_sn}): {e}")
-        return {}
+def normalize_solis_energy_kwh(record: dict, keys: list) -> float:
+    """
+    Η Solis επιστρέφει συνήθως energy σε kWh ακόμα κι αν το energyStr λέει MWh (π.χ. 642047.7 με energyStr='MWh').
+    Αν η τιμή είναι < 500 και το unit είναι MWh (π.χ. 10.20 MWh), τότε τη μετατρέπουμε σε kWh (* 1000).
+    """
+    val = pick_float(record, keys)
+    unit_str = str(record.get("energyStr") or record.get("eTodayStr") or record.get("eMonthStr") or "").strip()
+    if unit_str == "MWh" and val < 500:
+        return val * 1000.0
+    if unit_str == "GWh":
+        return val * 1000000.0
+    return val
 
 # --- ΙΣΤΟΡΙΚΑ ΣΤΑΤΙΣΤΙΚΑ ΑΘΡΟΙΖΟΝΤΑΣ ΑΠΟ ΤΑ 5 ΕΝΕΡΓΑ INVERTERS ---
 def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
-    """
-    Αθροίζει την ημερήσια (τρέχοντος μήνα), μηνιαία (τρέχοντος έτους)
-    και ετήσια παραγωγή ΜΟΝΟ από τα 5 ενεργά inverters (ZILLION),
-    αποφεύγοντας τα παλιά ανενεργά inverters του σταθμού!
-    """
     daily_map = {}
     monthly_map = {}
     yearly_map = {}
@@ -115,15 +117,15 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
     month_str = now_athens.strftime("%Y-%m")
     year_str = now_athens.strftime("%Y")
 
-    for inv in inverters:
-        inv_id = str(inv.get("id", ""))
+    for idx, inv in enumerate(inverters):
         inv_sn = str(inv.get("sn", ""))
+        if not inv_sn:
+            continue
 
-        # 1. Ημερήσια παραγωγή inverter για τον μήνα YYYY-MM
+        # 1. Ημερήσια παραγωγή inverter (/v1/api/inverterDay -> μόνο sn, time, timeZone)
         try:
-            time.sleep(0.45)
+            time.sleep(0.5)
             r_day = solis_request("/v1/api/inverterDay", {
-                "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
                 "time": month_str,
@@ -132,21 +134,20 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
             rows = r_day.get("data") or []
             if isinstance(rows, dict):
                 rows = rows.get("records", [])
+            if idx == 0:
+                print(f"Sample inverterDay ({inv_sn}): {len(rows)} εγγραφές", rows[:2] if rows else "ΚΕΝΟ")
             for r in rows:
                 d_key = str(r.get("dateStr") or r.get("date") or "")
-                val = pick_float(r, ["energy", "eToday", "dayEnergy"])
-                if str(r.get("energyStr", "")).strip() == "MWh":
-                    val *= 1000.0
-                if d_key:
+                val = normalize_solis_energy_kwh(r, ["energy", "eToday", "dayEnergy"])
+                if d_key and len(d_key) >= 8:  # Π.χ. 2026-12-01 (όχι ετήσιο 2026-12-01 με 1.6M)
                     daily_map[d_key] = daily_map.get(d_key, 0.0) + val
         except Exception as e:
             print(f"Προειδοποίηση inverterDay ({inv_sn}): {e}")
 
-        # 2. Μηνιαία παραγωγή inverter για το έτος YYYY
+        # 2. Μηνιαία παραγωγή inverter (/v1/api/inverterMonth -> sn, time)
         try:
-            time.sleep(0.45)
+            time.sleep(0.5)
             r_month = solis_request("/v1/api/inverterMonth", {
-                "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
                 "time": year_str
@@ -154,21 +155,20 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
             rows = r_month.get("data") or []
             if isinstance(rows, dict):
                 rows = rows.get("records", [])
+            if idx == 0:
+                print(f"Sample inverterMonth ({inv_sn}): {len(rows)} εγγραφές", rows[:2] if rows else "ΚΕΝΟ")
             for r in rows:
                 m_key = str(r.get("dateStr") or r.get("date") or "")
-                val = pick_float(r, ["energy", "eMonth", "monthEnergy"])
-                if str(r.get("energyStr", "")).strip() == "MWh":
-                    val *= 1000.0
+                val = normalize_solis_energy_kwh(r, ["energy", "eMonth", "monthEnergy"])
                 if m_key:
                     monthly_map[m_key] = monthly_map.get(m_key, 0.0) + val
         except Exception as e:
             print(f"Προειδοποίηση inverterMonth ({inv_sn}): {e}")
 
-        # 3. Ετήσια παραγωγή inverter
+        # 3. Ετήσια παραγωγή inverter (/v1/api/inverterYear -> sn, time, timeZone)
         try:
-            time.sleep(0.45)
+            time.sleep(0.5)
             r_year = solis_request("/v1/api/inverterYear", {
-                "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
                 "time": year_str,
@@ -177,11 +177,11 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
             rows = r_year.get("data") or []
             if isinstance(rows, dict):
                 rows = rows.get("records", [])
+            if idx == 0:
+                print(f"Sample inverterYear ({inv_sn}): {len(rows)} εγγραφές", rows[:2] if rows else "ΚΕΝΟ")
             for r in rows:
                 y_key = str(r.get("dateStr") or r.get("date") or "")
-                val = pick_float(r, ["energy", "eYear", "yearEnergy"])
-                if str(r.get("energyStr", "")).strip() == "MWh":
-                    val *= 1000.0
+                val = normalize_solis_energy_kwh(r, ["energy", "eYear", "yearEnergy"])
                 if y_key:
                     yearly_map[y_key] = yearly_map.get(y_key, 0.0) + val
         except Exception as e:
@@ -353,25 +353,25 @@ def main():
                     f"Πιθανή πτώση της γενικής ασφάλειας AC στον Υ/Σ (έχει κοπεί και το router/internet).\n\n"
                     f"Τελευταία καταγεγραμμένη ημερήσια παραγωγή: {round(total_etoday_kwh, 1)} kWh."
                 )
-            )
-            was_alert_sent = True
-    elif online_count > 0 and was_alert_sent:
-        send_email_alert(
-            subject="✅ ΑΠΟΚΑΤΑΣΤΑΣΗ: Επανήλθε η επικοινωνία — KOUTSOKOSTAS STAVROS (Solis 500 kW)",
-            body=(
-                f"Ώρα ελέγχου: {now_athens.strftime('%d/%m/%Y %H:%M')}\n\n"
-                f"Πάρκο: KOUTSOKOSTAS STAVROS (Solis 500 kW)\n"
-                f"Επανήλθαν {online_count}/{len(processed_inverters)} inverters.\n"
-                f"Τρέχουσα ισχύς: {round(total_pac_kw, 2)} kW."
-            )
-        )
-        was_alert_sent = False
-
-    old_history = prev_doc.get("history") or {}
-    merged_history = {
-        "daily": history["daily"] if history["daily"] else old_history.get("daily", []),
-        "monthly": history["monthly"] if history["monthly"] else old_history.get("monthly", []),
-        "yearly": history["yearly"] if history["yearly"] else old_history.get("yearly", []),
+    # Αποθηκεύουμε πάντα το φρέσκο history (ώστε να καθαρίσει τυχόν παλιό λάθος)
+    park_data = {
+        "park_id": "solis_500kw",
+        "name": "KOUTSOKOSTAS STAVROS — Solis (500 kW)",
+        "capacity_kw": 499.8,
+        "tariff_eur_kwh": 0.07,
+        "mock_mode": MOCK_MODE,
+        "updated_at": now_athens.isoformat(),
+        "updated_ts": now_ms,
+        "online_inverters": online_count,
+        "total_inverters": len(processed_inverters),
+        "total_pac_kw": round(total_pac_kw, 2),
+        "total_etoday_kwh": round(total_etoday_kwh, 2),
+        "total_emonth_kwh": round(total_emonth_kwh, 2),
+        "est_revenue_today_eur": round(total_etoday_kwh * 0.07, 2),
+        "est_revenue_month_eur": round(total_emonth_kwh * 0.07, 2),
+        "outage_alert_sent": was_alert_sent,
+        "inverters": processed_inverters,
+        "history": history
     }
 
     park_data = {
