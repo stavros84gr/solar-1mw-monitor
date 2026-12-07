@@ -159,7 +159,7 @@
                 <th class="px-5 py-3">Κατάσταση</th>
                 <th class="px-5 py-3">Ισχύς (kW)</th>
                 <th class="px-5 py-3">Σήμερα (kWh)</th>
-                <th class="px-5 py-3">Μήνας (kWh)</th>
+                <th class="px-5 py-3">Μήνας (MWh)</th>
                 <th class="px-5 py-3">Θερμ.</th>
               </tr>
             </thead>
@@ -167,6 +167,37 @@
               <tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Αναμονή δεδομένων από Firebase...</td></tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- SOLIS PRODUCTION HISTORY CHART (DAILY / MONTHLY / YEARLY) -->
+        <div class="p-5 border-t border-slate-800 bg-slate-900/60">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">Ιστορικό Παραγωγής SolisCloud</h3>
+              <p id="solis-chart-subtitle" class="text-xs text-slate-400 mt-0.5">Ημερήσια παραγωγή τρέχοντος μήνα (kWh)</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-850 p-1 rounded-xl border border-slate-800">
+              <button onclick="setSolisChartMode('daily')" id="btn-chart-daily" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
+                Ημέρα
+              </button>
+              <button onclick="setSolisChartMode('monthly')" id="btn-chart-monthly" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Μήνας
+              </button>
+              <button onclick="setSolisChartMode('yearly')" id="btn-chart-yearly" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Έτος
+              </button>
+            </div>
+          </div>
+
+          <div class="h-64 w-full">
+            <canvas id="solis-history-chart"></canvas>
+          </div>
+
+          <div id="solis-chart-stats" class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
+            <span>Σύνολο περιόδου: <strong id="solis-hist-total" class="text-white">--</strong></span>
+            <span>Μέσος όρος: <strong id="solis-hist-avg" class="text-amber-400">--</strong></span>
+            <span>Εκτ. Έσοδα περιόδου: <strong id="solis-hist-eur" class="text-emerald-400">--</strong></span>
+          </div>
         </div>
       </div>
 
@@ -344,6 +375,8 @@
     let latestSolisData = null;
     let allSettlements = [];
     let financeChartInstance = null;
+    let solisHistoryChartInstance = null;
+    let solisChartMode = "daily";
     const openMonths = new Set();
 
     const GREEK_MONTHS = {
@@ -392,6 +425,7 @@
         const data = snap.data();
         latestSolisData = data;
         renderSolisDashboard(data);
+        renderSolisHistoryChart();
       });
 
       const finQuery = query(collection(db, "settlements"), orderBy("month", "desc"));
@@ -407,13 +441,115 @@
       });
     }
 
+    window.setSolisChartMode = (mode) => {
+      solisChartMode = mode;
+      ["daily", "monthly", "yearly"].forEach(m => {
+        const btn = document.getElementById(`btn-chart-${m}`);
+        btn.className = m === mode
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      });
+      renderSolisHistoryChart();
+    };
+
+    function renderSolisHistoryChart() {
+      const ctx = document.getElementById("solis-history-chart");
+      if (!ctx || !latestSolisData) return;
+
+      const hist = latestSolisData.history || { daily: [], monthly: [], yearly: [] };
+      const subtitle = document.getElementById("solis-chart-subtitle");
+
+      let labels = [];
+      let values = [];
+      let unit = "kWh";
+      let barColor = "rgba(16, 185, 129, 0.85)";
+
+      if (solisChartMode === "daily") {
+        subtitle.textContent = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
+        unit = "kWh";
+        barColor = "rgba(16, 185, 129, 0.85)";
+        const rows = hist.daily || [];
+        labels = rows.map(r => (r.date || "").slice(5) || r.date);
+        values = rows.map(r => Number(r.kwh || 0));
+      } else if (solisChartMode === "monthly") {
+        subtitle.textContent = "Μηνιαία παραγωγή τρέχοντος έτους (MWh)";
+        unit = "MWh";
+        barColor = "rgba(56, 189, 248, 0.85)";
+        const rows = hist.monthly || [];
+        labels = rows.map(r => {
+          const m = (r.month || "").split("-")[1];
+          return GREEK_MONTHS[m] ? GREEK_MONTHS[m].slice(0, 3) : r.month;
+        });
+        values = rows.map(r => +(Number(r.kwh || 0) / 1000).toFixed(2));
+      } else {
+        subtitle.textContent = "Συνολική ετήσια παραγωγή ανά έτος λειτουργίας (MWh)";
+        unit = "MWh";
+        barColor = "rgba(251, 191, 36, 0.85)";
+        const rows = hist.yearly || [];
+        labels = rows.map(r => r.year);
+        values = rows.map(r => +(Number(r.kwh || 0) / 1000).toFixed(2));
+      }
+
+      const sum = values.reduce((a, b) => a + b, 0);
+      const nonZero = values.filter(v => v > 0);
+      const avg = nonZero.length > 0 ? sum / nonZero.length : 0;
+      const totalKwh = unit === "MWh" ? sum * 1000 : sum;
+
+      document.getElementById("solis-hist-total").textContent = `${sum.toLocaleString("el-GR", { maximumFractionDigits: 2 })} ${unit}`;
+      document.getElementById("solis-hist-avg").textContent = `${avg.toLocaleString("el-GR", { maximumFractionDigits: 2 })} ${unit}`;
+      document.getElementById("solis-hist-eur").textContent = `${(totalKwh * 0.07).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+      if (solisHistoryChartInstance) solisHistoryChartInstance.destroy();
+
+      solisHistoryChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: `Παραγωγή (${unit})`,
+            data: values,
+            backgroundColor: barColor,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#0f172a",
+              borderColor: "#334155",
+              borderWidth: 1,
+              callbacks: {
+                label: (context) => {
+                  const val = context.parsed.y;
+                  const eur = (unit === "MWh" ? val * 70 : val * 0.07).toFixed(2);
+                  return ` ${val} ${unit} (~${eur} €)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: "rgba(51, 65, 85, 0.25)" },
+              ticks: { color: "#94a3b8", font: { size: 11 } }
+            },
+            y: {
+              grid: { color: "rgba(51, 65, 85, 0.25)" },
+              ticks: { color: "#94a3b8", callback: v => `${v} ${unit}` }
+            }
+          }
+        }
+      });
+    }
+
     function renderFinanceView() {
       const selectedPark = document.getElementById("filter-park").value;
       const filtered = selectedPark === "ALL"
         ? allSettlements
         : allSettlements.filter(s => s.park === selectedPark);
 
-      // Ομαδοποίηση ανά μήνα (YYYY-MM)
       const byMonth = {};
       for (const item of filtered) {
         const mKey = item.month || "Άγνωστο";
@@ -434,7 +570,6 @@
 
       const sortedMonths = Object.keys(byMonth).sort((a, b) => b.localeCompare(a));
 
-      // Υπολογισμός KPIs & δεδομένων γραφήματος
       let grandOptimus = 0;
       let grandDapeep = 0;
       let grandMwh = 0;
@@ -450,8 +585,6 @@
         const grp = byMonth[mKey];
         const hasMonthly = grp.monthlyOpt.length > 0;
 
-        // Αν υπάρχει Μηνιαία Optimus, αυτή είναι το οριστικό σύνολο Optimus του μήνα.
-        // Αν δεν έχει εκδοθεί ακόμα (τρέχων μήνας), παίρνουμε το άθροισμα των εβδομαδιαίων!
         const optEur = hasMonthly
           ? grp.monthlyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0)
           : grp.weeklyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
@@ -465,7 +598,6 @@
         const weeklySumEur = grp.weeklyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
         const weeklySumMwh = grp.weeklyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0);
 
-        // Υπολογισμός σταθμισμένης μέσης τιμής DAM
         const sourceForPrice = hasMonthly ? grp.monthlyOpt : grp.weeklyOpt;
         for (const r of sourceForPrice) {
           const m = Number(r.mwh || 0);
@@ -493,7 +625,6 @@
         };
       });
 
-      // Ενημέρωση 4 KPI Cards
       document.getElementById("fin-kpi-total").textContent = `${(grandOptimus + grandDapeep).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
       document.getElementById("fin-kpi-sub").textContent = `${sortedMonths.length} μήνες στο ιστορικό`;
       document.getElementById("fin-kpi-optimus").textContent = `${grandOptimus.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
@@ -502,7 +633,6 @@
       const avgDam = pricedMwhSum > 0 ? (weightedPriceSum / pricedMwhSum).toFixed(2) : "--";
       document.getElementById("fin-kpi-avg").textContent = `Μέση Τιμή DAM: ${avgDam} €/MWh`;
 
-      // Χρονολογική σειρά (παλαιότερο -> νεότερο) για το γράφημα
       const chrono = [...monthSummaries].reverse();
       for (const s of chrono) {
         chartLabels.push(formatMonthName(s.mKey));
@@ -512,7 +642,6 @@
       }
       renderFinanceChart(chartLabels, chartOptimus, chartDapeep, chartMwh);
 
-      // Απόδοση Accordions ανά Μήνα
       const container = document.getElementById("monthly-accordions");
       if (monthSummaries.length === 0) {
         container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις για το επιλεγμένο φίλτρο.</div>`;
@@ -525,7 +654,6 @@
           ? `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Οριστική Μηνιαία</span>`
           : `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Εβδομαδιαίες (Εκκρεμεί Μηνιαία)</span>`;
 
-        // Ταξινόμηση γραμμών μέσα στον μήνα: πρώτα Μηνιαία & ΔΑΠΕΕΠ, μετά Εβδομαδιαίες
         const sortedRows = [
           ...s.grp.monthlyOpt,
           ...s.grp.dapeep,
@@ -557,7 +685,6 @@
           `;
         }).join("");
 
-        // Γραμμή ελέγχου αθροίσματος εβδομάδων
         const weeklyFooter = s.grp.weeklyOpt.length > 0 ? `
           <tr class="bg-slate-850/90 text-xs border-t border-slate-700">
             <td colspan="3" class="px-5 py-2.5 text-slate-400 font-medium">
@@ -857,7 +984,10 @@
     document.getElementById("ai-copy-btn").addEventListener("click", () => {
       if (!latestSolisData) return;
       const d = latestSolisData;
-      const invSummary = (d.inverters || []).map(i => `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Θερμ. ${i.temp_c}°C`).join("\n");
+      const invSummary = (d.inverters || []).map(i => {
+        const vacStr = Array.isArray(i.vac) && i.vac[0] ? `, Vac [${i.vac.join("/")}V]` : "";
+        return `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Μήνας ${(Number(i.emonth_kwh)/1000).toFixed(2)} MWh, Θερμ. ${i.temp_c}°C${vacStr}`;
+      }).join("\n");
       const text = `Ανάλυσε την τρέχουσα εικόνα του Φ/Β πάρκου KOUTSOKOSTAS STAVROS (Solis 500 kW, τιμή αναφοράς 70 €/MWh):\n` +
         `Ενημέρωση: ${d.updated_at}\n` +
         `Στιγμιαία Ισχύς: ${d.total_pac_kw} kW | Σημερινή Παραγωγή: ${d.total_etoday_kwh} kWh (~${d.est_revenue_today_eur} €) | Μηνιαία: ${(d.total_emonth_kwh/1000).toFixed(2)} MWh (~${d.est_revenue_month_eur} €)\n` +
