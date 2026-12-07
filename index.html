@@ -470,7 +470,14 @@
         unit = "kWh";
         barColor = "rgba(16, 185, 129, 0.85)";
         const rows = hist.daily || [];
-        labels = rows.map(r => (r.date || "").slice(5) || r.date);
+        labels = rows.map(r => {
+          const md = (r.date || "").slice(5);
+          if (md && md.includes("-")) {
+            const [m, d] = md.split("-");
+            return `${d}/${m}`;
+          }
+          return md || r.date;
+        });
         values = rows.map(r => Number(r.kwh || 0));
       } else if (solisChartMode === "monthly") {
         subtitle.textContent = "Μηνιαία παραγωγή τρέχοντος έτους (MWh)";
