@@ -90,6 +90,15 @@ def pick_float(d: dict, keys: list, default: float = 0.0) -> float:
                 continue
     return default
 
+def normalize_energy_kwh(record: dict, keys: list) -> float:
+    val = pick_float(record, keys)
+    unit_str = str(record.get("energyStr") or record.get("eTodayStr") or record.get("eMonthStr") or "").strip()
+    if unit_str == "MWh":
+        return val * 1000.0
+    if unit_str == "GWh":
+        return val * 1000000.0
+    return val
+
 # --- ΛΕΠΤΟΜΕΡΕΙΕΣ ΑΝΑ INVERTER ---
 def get_inverter_detail(inv_id: str, inv_sn: str) -> dict:
     try:
@@ -113,78 +122,59 @@ def get_station_history(station_id: str, now_athens: datetime) -> dict:
     month_str = now_athens.strftime("%Y-%m")
     year_str = now_athens.strftime("%Y")
 
-    # 1. Ημερήσια παραγωγή τρέχοντος μήνα (kWh)
-    last_day_err = None
-    day_payloads = [
-        {"id": str(station_id), "money": "EUR", "month": month_str, "timeZone": 2},
-        {"stationId": str(station_id), "money": "EUR", "time": month_str, "timeZone": 2},
-        {"id": str(station_id), "money": "EUR", "time": f"{month_str}-01", "timeZone": 2},
-    ]
-    for p in day_payloads:
-        try:
-            time.sleep(0.5)
-            res_day = solis_request("/v1/api/stationDayEnergyList", p, retries=1)
-            day_records = res_day.get("data") or []
-            if isinstance(day_records, dict):
-                day_records = day_records.get("records", [])
-            if day_records:
-                for r in day_records:
-                    val = pick_float(r, ["energy", "eToday", "dayEnergy"])
-                    if str(r.get("energyStr", "")).strip() == "MWh":
-                        val *= 1000.0
-                    date_label = str(r.get("dateStr") or r.get("date") or "")
-                    history["daily"].append({"date": date_label, "kwh": round(val, 1)})
-                break
-        except Exception as e:
-            last_day_err = e
-    if not history["daily"] and last_day_err:
-        print(f"Προειδοποίηση stationDayEnergyList: {last_day_err}")
+    # 1. Ημερήσια παραγωγή τρέχοντος μήνα (kWh) -> υποχρεωτικά "time": "YYYY-MM"
+    try:
+        time.sleep(0.6)
+        res_day = solis_request("/v1/api/stationDayEnergyList", {
+            "id": str(station_id),
+            "money": "EUR",
+            "time": month_str,
+            "timeZone": 2
+        }, retries=3)
+        day_records = res_day.get("data") or []
+        if isinstance(day_records, dict):
+            day_records = day_records.get("records", [])
+        for r in day_records:
+            val_kwh = normalize_energy_kwh(r, ["energy", "eToday", "dayEnergy"])
+            date_label = str(r.get("dateStr") or r.get("date") or "")
+            history["daily"].append({"date": date_label, "kwh": round(val_kwh, 1)})
+    except Exception as e:
+        print(f"Προειδοποίηση stationDayEnergyList: {e}")
 
-    # 2. Μηνιαία παραγωγή τρέχοντος έτους (kWh)
-    last_month_err = None
-    month_payloads = [
-        {"id": str(station_id), "money": "EUR", "year": year_str, "timeZone": 2},
-        {"stationId": str(station_id), "money": "EUR", "time": year_str, "timeZone": 2},
-        {"id": str(station_id), "money": "EUR", "time": year_str, "timeZone": 2},
-    ]
-    for p in month_payloads:
-        try:
-            time.sleep(0.5)
-            res_month = solis_request("/v1/api/stationMonthEnergyList", p, retries=1)
-            month_records = res_month.get("data") or []
-            if isinstance(month_records, dict):
-                month_records = month_records.get("records", [])
-            if month_records:
-                for r in month_records:
-                    val = pick_float(r, ["energy", "eMonth", "monthEnergy"])
-                    if str(r.get("energyStr", "")).strip() == "MWh":
-                        val *= 1000.0
-                    date_label = str(r.get("dateStr") or r.get("date") or "")
-                    history["monthly"].append({"month": date_label, "kwh": round(val, 1)})
-                break
-        except Exception as e:
-            last_month_err = e
-    if not history["monthly"] and last_month_err:
-        print(f"Προειδοποίηση stationMonthEnergyList: {last_month_err}")
+    # 2. Μηνιαία παραγωγή τρέχοντος έτους (kWh) -> υποχρεωτικά "time": "YYYY"
+    try:
+        time.sleep(0.6)
+        res_month = solis_request("/v1/api/stationMonthEnergyList", {
+            "id": str(station_id),
+            "money": "EUR",
+            "time": year_str
+        }, retries=3)
+        month_records = res_month.get("data") or []
+        if isinstance(month_records, dict):
+            month_records = month_records.get("records", [])
+        for r in month_records:
+            val_kwh = normalize_energy_kwh(r, ["energy", "eMonth", "monthEnergy"])
+            date_label = str(r.get("dateStr") or r.get("date") or "")
+            history["monthly"].append({"month": date_label, "kwh": round(val_kwh, 1)})
+    except Exception as e:
+        print(f"Προειδοποίηση stationMonthEnergyList: {e}")
 
     # 3. Ετήσια παραγωγή όλων των ετών (kWh)
     try:
-        time.sleep(0.5)
+        time.sleep(0.6)
         res_year = solis_request("/v1/api/stationYearEnergyList", {
             "id": str(station_id),
             "money": "EUR",
             "time": year_str,
             "timeZone": 2
-        }, retries=2)
+        }, retries=3)
         year_records = res_year.get("data") or []
         if isinstance(year_records, dict):
             year_records = year_records.get("records", [])
         for r in year_records:
-            val = pick_float(r, ["energy", "eYear", "yearEnergy"])
-            if str(r.get("energyStr", "")).strip() == "MWh":
-                val *= 1000.0
+            val_kwh = normalize_energy_kwh(r, ["energy", "eYear", "yearEnergy"])
             date_label = str(r.get("dateStr") or r.get("date") or "")
-            history["yearly"].append({"year": date_label, "kwh": round(val, 1)})
+            history["yearly"].append({"year": date_label, "kwh": round(val_kwh, 1)})
     except Exception as e:
         print(f"Προειδοποίηση stationYearEnergyList: {e}")
 
