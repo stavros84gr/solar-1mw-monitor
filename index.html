@@ -574,10 +574,192 @@
       await deleteDoc(doc(db, "settlements", id));
     };
 
+    function renderFinanceView() {
+      const selectedPark = document.getElementById("filter-park").value;
+      const filtered = selectedPark === "ALL"
+        ? allSettlements
+        : allSettlements.filter(s => s.park === selectedPark);
+
+      let totalAll = 0;
+      let totalOptimus = 0;
+      let totalDapeep = 0;
+      let totalMwh = 0;
+      let priceSum = 0;
+      let priceCount = 0;
+
+      const byMonth = {};
+
+      filtered.forEach(item => {
+        const amt = Number(item.total_paid || 0);
+        const mwh = Number(item.mwh || 0);
+        const price = Number(item.avg_price || 0);
+        const mKey = item.month || "Άγνωστος";
+
+        totalAll += amt;
+        if (item.type === "ΔΑΠΕΕΠ Ενίσχυση") {
+          totalDapeep += amt;
+        } else {
+          totalOptimus += amt;
+          if (item.type === "Optimus Μηνιαία") {
+            totalMwh += mwh;
+          }
+        }
+
+        if (price > 0) {
+          priceSum += price;
+          priceCount++;
+        }
+
+        if (!byMonth[mKey]) {
+          byMonth[mKey] = { items: [], optimus: 0, dapeep: 0, mwh: 0 };
+        }
+        byMonth[mKey].items.push(item);
+        if (item.type === "ΔΑΠΕΕΠ Ενίσχυση") {
+          byMonth[mKey].dapeep += amt;
+        } else {
+          byMonth[mKey].optimus += amt;
+          if (item.type === "Optimus Μηνιαία") {
+            byMonth[mKey].mwh += mwh;
+          }
+        }
+      });
+
+      const monthKeysDesc = Object.keys(byMonth).sort((a, b) => b.localeCompare(a));
+      const monthKeysAsc = [...monthKeysDesc].reverse();
+
+      document.getElementById("fin-kpi-total").textContent = `${totalAll.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-kpi-sub").textContent = `${monthKeysDesc.length} εκκαθαρισμένοι μήνες`;
+      document.getElementById("fin-kpi-optimus").textContent = `${totalOptimus.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-kpi-dapeep").textContent = `${totalDapeep.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-kpi-mwh").textContent = `${totalMwh.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MWh`;
+      const avgDam = priceCount > 0 ? (priceSum / priceCount).toFixed(2) : "--";
+      document.getElementById("fin-kpi-avg").textContent = `Μέση Τιμή DAM: ${avgDam} €/MWh`;
+
+      // Render Comparative Chart
+      const chartCtx = document.getElementById("finance-chart");
+      if (chartCtx) {
+        if (financeChartInstance) financeChartInstance.destroy();
+        financeChartInstance = new Chart(chartCtx, {
+          data: {
+            labels: monthKeysAsc.map(formatMonthName),
+            datasets: [
+              {
+                type: "bar",
+                label: "Optimus (€)",
+                data: monthKeysAsc.map(k => +byMonth[k].optimus.toFixed(2)),
+                backgroundColor: "rgba(56, 189, 248, 0.8)",
+                borderRadius: 6,
+                yAxisID: "y"
+              },
+              {
+                type: "bar",
+                label: "ΔΑΠΕΕΠ (€)",
+                data: monthKeysAsc.map(k => +byMonth[k].dapeep.toFixed(2)),
+                backgroundColor: "rgba(168, 85, 247, 0.8)",
+                borderRadius: 6,
+                yAxisID: "y"
+              },
+              {
+                type: "line",
+                label: "Παραγωγή (MWh)",
+                data: monthKeysAsc.map(k => +byMonth[k].mwh.toFixed(2)),
+                borderColor: "#fbbf24",
+                backgroundColor: "#fbbf24",
+                borderWidth: 2,
+                tension: 0.3,
+                yAxisID: "y1"
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: "rgba(51, 65, 85, 0.25)" }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+              y: { position: "left", grid: { color: "rgba(51, 65, 85, 0.25)" }, ticks: { color: "#94a3b8", callback: v => `${v} €` } },
+              y1: { position: "right", grid: { drawOnChartArea: false }, ticks: { color: "#fbbf24", callback: v => `${v} MWh` } }
+            }
+          }
+        });
+      }
+
+      // Render Monthly Accordions
+      const accContainer = document.getElementById("monthly-accordions");
+      if (monthKeysDesc.length === 0) {
+        accContainer.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις για το επιλεγμένο φίλτρο.</div>`;
+        return;
+      }
+
+      accContainer.innerHTML = monthKeysDesc.map(mKey => {
+        const group = byMonth[mKey];
+        const isOpen = openMonths.has(mKey);
+        const mTotal = group.optimus + group.dapeep;
+
+        const rowsHtml = group.items.map(item => `
+          <tr class="hover:bg-slate-850/60">
+            <td class="px-4 py-3 text-xs font-medium text-white">${item.type}</td>
+            <td class="px-4 py-3 text-xs text-slate-400">${item.period || item.month}</td>
+            <td class="px-4 py-3 text-xs text-slate-300">${item.park}</td>
+            <td class="px-4 py-3 text-xs text-amber-400">${Number(item.mwh || 0).toFixed(3)} MWh</td>
+            <td class="px-4 py-3 text-xs text-slate-400">${Number(item.avg_price || 0).toFixed(2)} €</td>
+            <td class="px-4 py-3 text-xs font-bold text-emerald-400">${Number(item.total_paid || 0).toFixed(2)} €</td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="deleteSettlement('${item.id}')" class="text-xs text-red-400 hover:text-red-300 cursor-pointer" title="Διαγραφή">✕</button>
+            </td>
+          </tr>
+        `).join("");
+
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <button onclick="toggleMonthAccordion('${mKey}')" class="w-full p-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-850/60 transition cursor-pointer text-left">
+              <div class="flex items-center gap-3">
+                <span class="text-slate-400 text-xs">${isOpen ? "▼" : "▶"}</span>
+                <div>
+                  <h4 class="text-sm font-bold text-white">${formatMonthName(mKey)}</h4>
+                  <p class="text-[11px] text-slate-400">${group.items.length} παραστατικά • Παραγωγή: ${group.mwh.toFixed(2)} MWh</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-5 text-right">
+                <div>
+                  <span class="block text-[10px] text-slate-400">Optimus</span>
+                  <span class="text-xs font-semibold text-sky-400">${group.optimus.toFixed(2)} €</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400">ΔΑΠΕΕΠ</span>
+                  <span class="text-xs font-semibold text-purple-400">${group.dapeep.toFixed(2)} €</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400">Σύνολο Μήνα</span>
+                  <span class="text-sm font-bold text-emerald-400">${mTotal.toFixed(2)} €</span>
+                </div>
+              </div>
+            </button>
+            <div class="${isOpen ? "" : "hidden"} border-t border-slate-800 overflow-x-auto">
+              <table class="w-full text-left">
+                <thead class="bg-slate-850 text-slate-400 text-[11px] uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Είδος</th>
+                    <th class="px-4 py-2.5">Περίοδος</th>
+                    <th class="px-4 py-2.5">Πάρκο</th>
+                    <th class="px-4 py-2.5">Ενέργεια</th>
+                    <th class="px-4 py-2.5">Τιμή DAM</th>
+                    <th class="px-4 py-2.5">Ποσό (€)</th>
+                    <th class="px-4 py-2.5"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     function renderSolisDashboard(data) {
       const modeBadge = document.getElementById("mode-badge");
       if (data.mock_mode) {
-        modeBadge.textContent = "MOCK DATA (Δοκιμή)";
+        modeBadge.textContent = "MOCK MODE";
         modeBadge.className = "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
       } else {
         modeBadge.textContent = "LIVE API";
@@ -586,23 +768,21 @@
 
       if (data.updated_at) {
         const dt = new Date(data.updated_at);
-        document.getElementById("last-update").textContent = "Τελευταία ενημέρωση: " + dt.toLocaleString("el-GR");
+        document.getElementById("last-update").textContent = `Τελευταία ενημέρωση: ${dt.toLocaleString("el-GR")}`;
       }
-
-      const outageBanner = document.getElementById("outage-banner");
-      outageBanner.classList.toggle("hidden", !data.outage_alert_sent);
 
       const pac = Number(data.total_pac_kw || 0);
       const todayKwh = Number(data.total_etoday_kwh || 0);
-      const monthMwh = Number(data.total_emonth_kwh || 0) / 1000;
-      const online = data.online_inverters ?? 0;
-      const totalInv = data.total_inverters ?? 5;
+      const monthKwh = Number(data.total_emonth_kwh || 0);
+      const monthMwh = monthKwh / 1000;
+      const online = Number(data.online_inverters || 0);
+      const totalInv = Number(data.total_inverters || 5);
 
       document.getElementById("kpi-pac").textContent = `${pac.toFixed(2)} kW`;
       document.getElementById("kpi-today").textContent = `${todayKwh.toFixed(1)} kWh`;
       document.getElementById("kpi-today-eur").textContent = `Εκτ. Έσοδα: ${(todayKwh * 0.07).toFixed(2)} €`;
       document.getElementById("kpi-month").textContent = `${monthMwh.toFixed(2)} MWh`;
-      document.getElementById("kpi-month-eur").textContent = `Εκτ. Έσοδα: ${(monthMwh * 70).toFixed(2)} €`;
+      document.getElementById("kpi-month-eur").textContent = `Εκτ. Έσοδα: ${(monthKwh * 0.07).toFixed(2)} €`;
       document.getElementById("kpi-inverters").textContent = `${online} / ${totalInv + 5}`;
 
       document.getElementById("solis-pac").textContent = `${pac.toFixed(2)} kW`;
@@ -610,140 +790,192 @@
       document.getElementById("solis-month").textContent = `${monthMwh.toFixed(2)} MWh`;
 
       const statusBadge = document.getElementById("solis-status-badge");
-      if (online === totalInv && totalInv > 0) {
-        statusBadge.textContent = `Online (${online}/${totalInv})`;
-        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium";
-      } else if (online > 0) {
+      const outageBanner = document.getElementById("outage-banner");
+
+      if (online === 0 && totalInv > 0) {
+        statusBadge.textContent = "Offline (0/5)";
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+        outageBanner.classList.remove("hidden");
+      } else if (online < totalInv) {
         statusBadge.textContent = `Μερική Σύνδεση (${online}/${totalInv})`;
         statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-medium";
+        outageBanner.classList.add("hidden");
       } else {
-        statusBadge.textContent = `Offline (0/${totalInv})`;
-        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+        statusBadge.textContent = `Online (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium";
+        outageBanner.classList.add("hidden");
       }
 
       const tbody = document.getElementById("solis-inverters-body");
-      const list = data.inverters || [];
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν βρέθηκαν ενεργά inverters.</td></tr>`;
+      const inverters = data.inverters || [];
+      if (inverters.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">Δεν βρέθηκαν καταγεγραμμένα inverters.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = list.map((inv) => {
-        const badge = inv.online
-          ? `<span class="inline-flex items-center gap-1.5 text-xs text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`
-          : `<span class="inline-flex items-center gap-1.5 text-xs text-red-400"><span class="w-2 h-2 rounded-full bg-red-400"></span>Offline</span>`;
+      tbody.innerHTML = inverters.map(inv => {
+        const dot = inv.online
+          ? `<span class="inline-flex items-center gap-1.5 text-emerald-400 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`
+          : `<span class="inline-flex items-center gap-1.5 text-red-400 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-red-400"></span>Offline</span>`;
+
         return `
-          <tr class="hover:bg-slate-850/60">
-            <td class="px-5 py-3.5 font-medium text-white">${inv.name} <span class="block text-[11px] text-slate-500">${inv.sn}</span></td>
-            <td class="px-5 py-3.5">${badge}</td>
-            <td class="px-5 py-3.5 font-semibold text-amber-400">${Number(inv.pac_kw).toFixed(2)} kW</td>
-            <td class="px-5 py-3.5 text-slate-200">${Number(inv.etoday_kwh).toFixed(1)} kWh</td>
-            <td class="px-5 py-3.5 text-slate-300">${(Number(inv.emonth_kwh) / 1000).toFixed(2)} MWh</td>
-            <td class="px-5 py-3.5 text-slate-400">${Number(inv.temp_c).toFixed(1)} °C</td>
+          <tr class="hover:bg-slate-850/60 transition">
+            <td class="px-5 py-3.5">
+              <div class="font-medium text-white text-xs md:text-sm">${inv.name}</div>
+              <div class="text-[11px] text-slate-500">${inv.sn}</div>
+            </td>
+            <td class="px-5 py-3.5">${dot}</td>
+            <td class="px-5 py-3.5 font-semibold text-amber-400">${Number(inv.pac_kw || 0).toFixed(2)} kW</td>
+            <td class="px-5 py-3.5 text-slate-200">${Number(inv.etoday_kwh || 0).toFixed(1)} kWh</td>
+            <td class="px-5 py-3.5 text-slate-300">${(Number(inv.emonth_kwh || 0) / 1000).toFixed(2)} MWh</td>
+            <td class="px-5 py-3.5 text-slate-400">${Number(inv.temp_c || 0).toFixed(1)} °C</td>
           </tr>
         `;
       }).join("");
     }
 
-    // Client-side PDF Parser (Optimus & ΔΑΠΕΕΠ)
+    // --- PDF PARSER (OPTIMUS & DAPEEP) ---
     document.getElementById("pdf-upload").addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      let fullText = "";
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const content = await page.getTextContent();
-        fullText += content.items.map(item => item.str).join(" ") + "\n";
-      }
-
-      const cleanNum = (s) => s ? parseFloat(s.replace(/\./g, "").replace(",", ".")) : 0;
-      document.getElementById("manual-form-box").classList.remove("hidden");
-
-      if (fullText.includes("17587") || fullText.includes("KOUTSOKOSTAS") || fullText.includes("ΚΟΥΤΣΟΚΩΣΤΑΣ")) {
-        document.getElementById("fin-park").value = "KOUTSOKOSTAS STAVROS (Solis)";
-      } else {
-        document.getElementById("fin-park").value = "VAVOULIDIS GEORGIOS (Fronius)";
-      }
-
-      if (fullText.includes("ΔΑΠΕΕΠ")) {
-        document.getElementById("fin-type").value = "ΔΑΠΕΕΠ Ενίσχυση";
-        const m = fullText.match(/(\d{2})\/(\d{4})/);
-        if (m) document.getElementById("fin-month").value = `${m[2]}-${m[1]}`;
-        const amt = fullText.match(/(?:Σύνολο|Πληρωτέο|Καθαρή Αξία)[^\d]*([\d.,]+)/i);
-        if (amt) document.getElementById("fin-total").value = cleanNum(amt[1]);
-      } else if (fullText.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || file.name.includes("OE_SETTLEMENT")) {
-        document.getElementById("fin-type").value = "Optimus Μηνιαία";
-        const p = fullText.match(/(\d{2})\/(\d{2})-\d{2}\/\d{2}\/(\d{4})/);
-        if (p) document.getElementById("fin-month").value = `${p[3]}-${p[2]}`;
-        const mwh = fullText.match(/([\d.,]+)\s*MWh/);
-        if (mwh) document.getElementById("fin-mwh").value = cleanNum(mwh[1]);
-        const pr = fullText.match(/(\d+,\d{5,6})/);
-        if (pr) document.getElementById("fin-price").value = cleanNum(pr[1]).toFixed(2);
-        const tot = fullText.match(/Τελική Πίστωση Παραγωγού\s+([\d.,]+)/);
-        if (tot) document.getElementById("fin-total").value = cleanNum(tot[1]);
-      } else if (fullText.includes("Weekly Clearing")) {
-        document.getElementById("fin-type").value = "Optimus Εβδομαδιαία";
-        const p = fullText.match(/(\d{2})\/(\d{2})\/(\d{4})-\d{2}\/\d{2}\/\d{4}/);
-        if (p) document.getElementById("fin-month").value = `${p[3]}-${p[2]}`;
-        const row = fullText.match(/0,500\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+(-?[\d.,]+)\s+([\d.,]+)/);
-        if (row) {
-          document.getElementById("fin-mwh").value = cleanNum(row[1]);
-          document.getElementById("fin-price").value = cleanNum(row[2]);
-          document.getElementById("fin-total").value = cleanNum(row[6]);
-        }
-      }
 
       const toast = document.getElementById("pdf-status-toast");
-      toast.textContent = "✅ Το PDF διαβάστηκε! Έλεγξε τα πεδία & πάτα Αποθήκευση.";
+      toast.textContent = "⏳ Ανάγνωση PDF...";
+      toast.className = "text-xs text-amber-400";
       toast.classList.remove("hidden");
-      setTimeout(() => toast.classList.add("hidden"), 5000);
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = "";
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          fullText += content.items.map(item => item.str).join(" ") + "\n";
+        }
+
+        const cleanNum = (str) => str ? parseFloat(str.replace(/\./g, "").replace(",", ".")) : 0;
+        const isKoutsokostas = fullText.includes("17587") || fullText.includes("KOUTSOKOSTAS") || fullText.includes("ΚΟΥΤΣΟΚΩΣΤΑΣ") || file.name.includes("KOUTSOKOSTAS");
+        const parkName = isKoutsokostas ? "KOUTSOKOSTAS STAVROS (Solis)" : "VAVOULIDIS GEORGIOS (Fronius)";
+
+        document.getElementById("manual-form-box").classList.remove("hidden");
+        document.getElementById("fin-park").value = parkName;
+
+        if (fullText.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || file.name.includes("OE_SETTLEMENT")) {
+          document.getElementById("fin-type").value = "Optimus Μηνιαία";
+          const fileMonth = file.name.match(/^(\d{4})(\d{2})_/);
+          const textPeriod = fullText.match(/(\d{2})\s*\/\s*(\d{2})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
+          document.getElementById("fin-month").value = fileMonth ? `${fileMonth[1]}-${fileMonth[2]}` : (textPeriod ? `${textPeriod[5]}-${textPeriod[2]}` : new Date().toISOString().slice(0, 7));
+
+          const mwhMatch = fullText.match(/([\d.,]+)\s*MWh/);
+          const priceMatch = fullText.match(/(\d+,\d{5,6})/);
+          const allAmounts = [...fullText.matchAll(/(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*€/g)].map(m => cleanNum(m[1]));
+          const feeVal = allAmounts.find(n => n < 0 && n > -500) || 0;
+          const grossVal = Math.max(0, ...allAmounts);
+          const finalVal = (grossVal > 0 && feeVal < 0) ? +(grossVal + feeVal).toFixed(2) : grossVal;
+
+          document.getElementById("fin-mwh").value = mwhMatch ? cleanNum(mwhMatch[1]) : 0;
+          document.getElementById("fin-price").value = priceMatch ? cleanNum(priceMatch[1]).toFixed(2) : 0;
+          document.getElementById("fin-total").value = finalVal.toFixed(2);
+          toast.textContent = `✅ Διαβάστηκε Optimus Μηνιαία (${finalVal.toFixed(2)} €) — Έλεγξε & πάτα Αποθήκευση`;
+        } else if (fullText.includes("Weekly Clearing") || file.name.includes("Weekly_Clearing")) {
+          document.getElementById("fin-type").value = "Optimus Εβδομαδιαία";
+          const fileDates = file.name.match(/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/);
+          document.getElementById("fin-month").value = fileDates ? `${fileDates[1]}-${fileDates[2]}` : new Date().toISOString().slice(0, 7);
+
+          const rowMatch = fullText.match(/0,500\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+(-?[\d.,]+)\s+([\d.,]+)/);
+          if (rowMatch) {
+            document.getElementById("fin-mwh").value = cleanNum(rowMatch[1]);
+            document.getElementById("fin-price").value = cleanNum(rowMatch[2]);
+            document.getElementById("fin-total").value = cleanNum(rowMatch[6]).toFixed(2);
+            toast.textContent = `✅ Διαβάστηκε Optimus Εβδομαδιαία (${cleanNum(rowMatch[6]).toFixed(2)} €) — Πάτα Αποθήκευση`;
+          }
+        } else {
+          document.getElementById("fin-type").value = "ΔΑΠΕΕΠ Ενίσχυση";
+          const periodMatch = fullText.match(/(\d{2})\/(\d{4})/);
+          document.getElementById("fin-month").value = periodMatch ? `${periodMatch[2]}-${periodMatch[1]}` : new Date().toISOString().slice(0, 7);
+          const amountMatch = fullText.match(/(?:Σύνολο|Πληρωτέο|Καθαρή Αξία)[^\d]*([\d.,]+)/i);
+          if (amountMatch) {
+            document.getElementById("fin-total").value = cleanNum(amountMatch[1]).toFixed(2);
+          }
+          toast.textContent = "✅ Διαβάστηκε PDF ΔΑΠΕΕΠ — Συμπλήρωσε/έλεγξε & πάτα Αποθήκευση";
+        }
+        toast.className = "text-xs text-emerald-400";
+      } catch (err) {
+        toast.textContent = "⚠️ Αδυναμία αυτόματης ανάγνωσης — συμπλήρωσε χειροκίνητα.";
+        toast.className = "text-xs text-red-400";
+        document.getElementById("manual-form-box").classList.remove("hidden");
+      }
+      e.target.value = "";
     });
 
+    // --- MANUAL FINANCE SUBMIT ---
     document.getElementById("finance-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const type = document.getElementById("fin-type").value;
       const month = document.getElementById("fin-month").value;
+      const park = document.getElementById("fin-park").value;
+      const mwh = parseFloat(document.getElementById("fin-mwh").value || "0");
+      const price = parseFloat(document.getElementById("fin-price").value || "0");
+      const total = parseFloat(document.getElementById("fin-total").value || "0");
+
       await addDoc(collection(db, "settlements"), {
-        type: document.getElementById("fin-type").value,
-        month: month,
+        type,
+        month,
         period: month,
-        park: document.getElementById("fin-park").value,
-        mwh: parseFloat(document.getElementById("fin-mwh").value) || 0,
-        avg_price: parseFloat(document.getElementById("fin-price").value) || 0,
-        total_paid: parseFloat(document.getElementById("fin-total").value) || 0,
-        created_at: new Date().toISOString()
+        park,
+        mwh,
+        avg_price: price,
+        net_amount: total,
+        commission: 0,
+        total_paid: total,
+        updated_at: new Date().toISOString()
       });
+
       openMonths.add(month);
-      e.target.reset();
+      document.getElementById("finance-form").reset();
       document.getElementById("manual-form-box").classList.add("hidden");
     });
 
+    // --- AI SUMMARY EXPORT ---
     document.getElementById("ai-copy-btn").addEventListener("click", () => {
-      if (!latestSolisData) return;
       const d = latestSolisData;
-      const invSummary = (d.inverters || []).map(i => `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Θερμ. ${i.temp_c}°C`).join("\n");
-      const text = `Ανάλυσε την τρέχουσα εικόνα του Φ/Β πάρκου KOUTSOKOSTAS STAVROS (Solis 500 kW, τιμή αναφοράς 70 €/MWh):\n` +
-        `Ενημέρωση: ${d.updated_at}\n` +
-        `Στιγμιαία Ισχύς: ${d.total_pac_kw} kW | Σημερινή Παραγωγή: ${d.total_etoday_kwh} kWh (~${d.est_revenue_today_eur} €) | Μηνιαία: ${(d.total_emonth_kwh/1000).toFixed(2)} MWh (~${d.est_revenue_month_eur} €)\n` +
-        `Inverters (${d.online_inverters}/${d.total_inverters} Online):\n${invSummary}\n\n` +
-        `Υπάρχει κάποια απόκλιση απόδοσης μεταξύ των inverters ή κάτι που πρέπει να προσέξω;`;
-      navigator.clipboard.writeText(text);
+      const summary = d
+        ? `📊 ΑΝΑΦΟΡΑ 1 MW SOLAR MONITOR (${new Date().toLocaleString("el-GR")})\n` +
+          `• Πάρκο 1: KOUTSOKOSTAS STAVROS (Solis 499,8 kWp) — Online: ${d.online_inverters}/${d.total_inverters}\n` +
+          `• Live Ισχύς: ${d.total_pac_kw} kW | Σήμερα: ${d.total_etoday_kwh} kWh (${d.est_revenue_today_eur} €) | Μήνας: ${(d.total_emonth_kwh / 1000).toFixed(2)} MWh (${d.est_revenue_month_eur} €)\n` +
+          `• Πάρκο 2: VAVOULIDIS GEORGIOS (Fronius 500 kWp) — Αναμονή σύνδεσης Ethernet\n` +
+          `• Συνολικά εκκαθαρισμένα παραστατικά: ${allSettlements.length}`
+        : "Αναμονή δεδομένων...";
+
+      const ta = document.createElement("textarea");
+      ta.value = summary;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+
       const btn = document.getElementById("ai-copy-btn");
-      btn.textContent = "✅ Αντιγράφηκε!";
-      setTimeout(() => btn.textContent = "🤖 Αντιγραφή για AI", 2500);
+      const orig = btn.innerHTML;
+      btn.innerHTML = "✅ Αντιγράφηκε!";
+      setTimeout(() => (btn.innerHTML = orig), 2000);
     });
 
+    // --- TAB SWITCHING ---
     window.switchTab = (tab) => {
       const isParks = tab === "parks";
       document.getElementById("view-parks").classList.toggle("hidden", !isParks);
       document.getElementById("view-finance").classList.toggle("hidden", isParks);
+
       document.getElementById("tab-parks").className = isParks
         ? "px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950 cursor-pointer"
         : "px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white cursor-pointer";
+
       document.getElementById("tab-finance").className = !isParks
         ? "px-4 py-2 rounded-xl text-sm font-semibold bg-amber-500 text-slate-950 cursor-pointer"
         : "px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-slate-400 hover:text-white cursor-pointer";
+
+      if (!isParks) renderFinanceView();
     };
   </script>
 </body>
