@@ -43,18 +43,14 @@ def init_firebase():
 def solis_request(endpoint: str, payload: dict) -> dict:
     body_str = json.dumps(payload, separators=(',', ':'))
     
-    # 1. Content-MD5 (Base64)
     md5_hash = hashlib.md5(body_str.encode('utf-8')).digest()
     content_md5 = base64.b64encode(md5_hash).decode('utf-8')
     
-    # 2. GMT Date
     gmt_date = datetime.now(timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
     content_type = "application/json"
     
-    # 3. String to Sign
     string_to_sign = f"POST\n{content_md5}\n{content_type}\n{gmt_date}\n{endpoint}"
     
-    # 4. HMAC-SHA1 Signature
     signature = base64.b64encode(
         hmac.new(
             SOLIS_KEY_SECRET.encode('utf-8'),
@@ -80,36 +76,41 @@ def solis_request(endpoint: str, payload: dict) -> dict:
         raise RuntimeError(f"Solis API Error ({endpoint}): {json.dumps(data, ensure_ascii=False)}")
     return data
 
+def pick_float(d: dict, keys: list, default: float = 0.0) -> float:
+    for k in keys:
+        if k in d and d[k] is not None and d[k] != "":
+            try:
+                return float(d[k])
+            except (ValueError, TypeError):
+                continue
+    return default
+
 # --- ΔΕΔΟΜΕΝΑ SOLIS (LIVE Ή MOCK) ---
 def get_solis_data():
     if MOCK_MODE:
         now_ms = int(time.time() * 1000)
         return [
-            {"sn": "105B60_INV1", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 1", "state": 1, "pac": 68.4, "eToday": 412.5, "eMonth": 4920.0, "eTotal": 638200.0, "inverterTemperature": 38.2, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV2", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 2", "state": 1, "pac": 69.1, "eToday": 418.0, "eMonth": 4950.0, "eTotal": 641100.0, "inverterTemperature": 39.0, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV3", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 3", "state": 1, "pac": 67.9, "eToday": 410.2, "eMonth": 4890.0, "eTotal": 635400.0, "inverterTemperature": 37.8, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV4", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 4", "state": 1, "pac": 68.8, "eToday": 415.8, "eMonth": 4935.0, "eTotal": 639800.0, "inverterTemperature": 38.5, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV5", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 5", "state": 1, "pac": 68.2, "eToday": 413.5, "eMonth": 4915.0, "eTotal": 637900.0, "inverterTemperature": 38.1, "dataTimestamp": now_ms},
-        ]
+            {"sn": "105B60_INV1", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 1", "state": 1, "pac": 68.4, "eToday": 412.5, "eMonth": 4920.0, "inverterTemperature": 38.2, "dataTimestamp": now_ms},
+            {"sn": "105B60_INV2", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 2", "state": 1, "pac": 69.1, "eToday": 418.0, "eMonth": 4950.0, "inverterTemperature": 39.0, "dataTimestamp": now_ms},
+            {"sn": "105B60_INV3", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 3", "state": 1, "pac": 67.9, "eToday": 410.2, "eMonth": 4890.0, "inverterTemperature": 37.8, "dataTimestamp": now_ms},
+            {"sn": "105B60_INV4", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 4", "state": 1, "pac": 68.8, "eToday": 415.8, "eMonth": 4935.0, "inverterTemperature": 38.5, "dataTimestamp": now_ms},
+            {"sn": "105B60_INV5", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 5", "state": 1, "pac": 68.2, "eToday": 413.5, "eMonth": 4915.0, "inverterTemperature": 38.1, "dataTimestamp": now_ms},
+        ], {}
 
-    # 1. Βρίσκουμε αυτόματα το πραγματικό αριθμητικό stationId
     stations_res = solis_request("/v1/api/userStationList", {"pageNo": 1, "pageSize": 20})
     station_records = stations_res.get("data", {}).get("page", {}).get("records", [])
-    print(f"Βρέθηκαν {len(station_records)} σταθμοί στο SolisCloud:", [f"{s.get('stationName')} (ID: {s.get('id')})" for s in station_records])
 
     inv_payload = {"pageNo": 1, "pageSize": 50}
+    target_station = {}
     if station_records:
-        # Προτιμάμε όποιον σταθμό έχει KOUTSOKOSTAS ή ZILLION, αλλιώς τον 1ο
         target_station = next(
             (s for s in station_records if "koutsokostas" in str(s.get("stationName", "")).lower() or "zillion" in str(s.get("stationName", "")).lower()),
             station_records[0]
         )
         inv_payload["stationId"] = str(target_station.get("id"))
 
-    # 2. Φέρνουμε τη λίστα των inverters
     res = solis_request("/v1/api/inverterList", inv_payload)
     records = res.get("data", {}).get("page", {}).get("records", [])
-    print(f"Συνολικά inverters που επέστρεψε το API: {len(records)}")
 
     active_inverters = [
         inv for inv in records
@@ -117,7 +118,14 @@ def get_solis_data():
         or ACTIVE_FILTER_KEYWORD.lower() in str(inv.get("inverterName", "")).lower()
         or ACTIVE_FILTER_KEYWORD.lower() in str(inv.get("collectorName", "")).lower()
     ]
-    return active_inverters if active_inverters else records
+    final_list = active_inverters if active_inverters else records
+
+    if final_list:
+        sample = final_list[0]
+        energy_keys = {k: v for k, v in sample.items() if any(w in k.lower() for w in ["day", "month", "temp", "energy", "total", "pac"])}
+        print("Solis Inverter Sample Fields:", json.dumps(energy_keys, ensure_ascii=False))
+
+    return final_list, target_station
 
 # --- ΑΠΟΣΤΟΛΗ EMAIL ALERT ---
 def send_email_alert(subject: str, body: str):
@@ -155,7 +163,7 @@ def main():
     now_athens = datetime.now(ZoneInfo("Europe/Athens"))
     now_ms = int(time.time() * 1000)
 
-    inverters_raw = get_solis_data()
+    inverters_raw, station_info = get_solis_data()
     
     processed_inverters = []
     total_pac_kw = 0.0
@@ -172,12 +180,18 @@ def main():
         if is_online:
             online_count += 1
 
-        raw_pac = float(inv.get("pac", 0.0)) if is_online else 0.0
-        # Αν η Solis επιστρέφει W αντί για kW (π.χ. 68400 αντί 68.4), μετατρέπουμε σε kW
+        raw_pac = pick_float(inv, ["pac"]) if is_online else 0.0
         pac = (raw_pac / 1000.0) if (raw_pac > 500 or str(inv.get("pacStr", "")).strip() == "W") else raw_pac
 
-        e_today = float(inv.get("eToday", 0.0))
-        e_month = float(inv.get("eMonth", 0.0))
+        e_today = pick_float(inv, ["eToday", "etoday", "dayEnergy", "todayEnergy"])
+        if str(inv.get("eTodayStr", inv.get("dayEnergyStr", ""))).strip() == "MWh":
+            e_today *= 1000.0
+
+        e_month = pick_float(inv, ["eMonth", "emonth", "monthEnergy"])
+        if str(inv.get("eMonthStr", inv.get("monthEnergyStr", ""))).strip() == "MWh":
+            e_month *= 1000.0
+
+        temp_c = pick_float(inv, ["inverterTemperature", "temperature", "temp", "moduleTemp"])
 
         total_pac_kw += pac
         total_etoday_kwh += e_today
@@ -191,9 +205,22 @@ def main():
             "pac_kw": round(pac, 2),
             "etoday_kwh": round(e_today, 2),
             "emonth_kwh": round(e_month, 2),
-            "temp_c": float(inv.get("inverterTemperature", 0.0)),
+            "temp_c": round(temp_c, 1),
             "minutes_since_update": round(minutes_since_update, 1)
         })
+
+    # Fallback στα σύνολα του σταθμού αν τα inverter records είχαν 0
+    if total_etoday_kwh == 0 and station_info:
+        st_today = pick_float(station_info, ["dayEnergy", "eToday", "etoday"])
+        if str(station_info.get("dayEnergyStr", "")).strip() == "MWh":
+            st_today *= 1000.0
+        total_etoday_kwh = st_today
+
+    if total_emonth_kwh == 0 and station_info:
+        st_month = pick_float(station_info, ["monthEnergy", "eMonth", "emonth"])
+        if str(station_info.get("monthEnergyStr", "")).strip() == "MWh":
+            st_month *= 1000.0
+        total_emonth_kwh = st_month
 
     # --- ΕΛΕΓΧΟΣ ΠΤΩΣΗΣ ΓΕΝΙΚΗΣ ΑΣΦΑΛΕΙΑΣ AC ---
     park_ref = db.collection("parks").document("solis_500kw")
@@ -260,7 +287,7 @@ def main():
         "last_updated": now_athens.isoformat()
     }, merge=True)
 
-    print(f"[{now_athens.strftime('%H:%M')}] Επιτυχής ενημέρωση KOUTSOKOSTAS STAVROS (Solis): {total_pac_kw:.2f} kW | Σήμερα: {total_etoday_kwh:.1f} kWh | Online: {online_count}/{len(processed_inverters)}")
+    print(f"[{now_athens.strftime('%H:%M')}] Επιτυχής ενημέρωση KOUTSOKOSTAS STAVROS (Solis): {total_pac_kw:.2f} kW | Σήμερα: {total_etoday_kwh:.1f} kWh | Μήνας: {total_emonth_kwh/1000:.2f} MWh | Online: {online_count}/{len(processed_inverters)}")
 
 if __name__ == "__main__":
     main()
