@@ -23,6 +23,7 @@ jobs:
       - name: Run Solis Collector
         env:
           MOCK_MODE: ${{ secrets.MOCK_MODE }}
+          SOLIS_API_URL: ${{ secrets.SOLIS_API_URL }}
           SOLIS_KEY_ID: ${{ secrets.SOLIS_KEY_ID }}
           SOLIS_KEY_SECRET: ${{ secrets.SOLIS_KEY_SECRET }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
