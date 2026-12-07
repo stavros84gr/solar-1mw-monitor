@@ -125,14 +125,14 @@ def get_inverters_history(inverters: list, station_id: str, now_athens: datetime
         if not inv_sn and not inv_id:
             continue
 
-        # 1. Ημερήσια παραγωγή τρέχοντος μήνα (/v1/api/inverterMonth με YYYY-MM)
+        # 1. Ημερήσια παραγωγή τρέχοντος μήνα (/v1/api/inverterMonth με month: YYYY-MM)
         try:
             time.sleep(0.5)
             r_month = solis_request("/v1/api/inverterMonth", {
                 "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
-                "time": month_str,
+                "month": month_str,
                 "timeZone": 2
             }, retries=2)
             rows = r_month.get("data") or []
@@ -148,14 +148,14 @@ def get_inverters_history(inverters: list, station_id: str, now_athens: datetime
         except Exception as e:
             print(f"Προειδοποίηση inverterMonth ({inv_sn}): {e}")
 
-        # 2. Μηνιαία παραγωγή τρέχοντος έτους (/v1/api/inverterYear με YYYY)
+        # 2. Μηνιαία παραγωγή τρέχοντος έτους (/v1/api/inverterYear με year: YYYY)
         try:
             time.sleep(0.5)
             r_year = solis_request("/v1/api/inverterYear", {
                 "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
-                "time": year_str,
+                "year": year_str,
                 "timeZone": 2
             }, retries=2)
             rows = r_year.get("data") or []
