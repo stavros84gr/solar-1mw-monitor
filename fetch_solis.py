@@ -120,14 +120,16 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
     year_str = now_athens.strftime("%Y")
 
     for idx, inv in enumerate(inverters):
+        inv_id = str(inv.get("id", ""))
         inv_sn = str(inv.get("sn", ""))
-        if not inv_sn:
+        if not inv_sn and not inv_id:
             continue
 
         # 1. Ημερήσια παραγωγή inverter (/v1/api/inverterDay)
         try:
             time.sleep(0.5)
             r_day = solis_request("/v1/api/inverterDay", {
+                "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
                 "time": month_str,
@@ -150,6 +152,7 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
         try:
             time.sleep(0.5)
             r_month = solis_request("/v1/api/inverterMonth", {
+                "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
                 "time": year_str
@@ -171,6 +174,7 @@ def get_inverters_history(inverters: list, now_athens: datetime) -> dict:
         try:
             time.sleep(0.5)
             r_year = solis_request("/v1/api/inverterYear", {
+                "id": inv_id,
                 "sn": inv_sn,
                 "money": "EUR",
                 "time": year_str,
