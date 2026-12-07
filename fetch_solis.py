@@ -84,7 +84,7 @@ def pick_float(d: dict, keys: list, default: float = 0.0) -> float:
                 continue
     return default
 
-# --- ΛΕΠΤΟΜΕΡΕΙΕΣ ΑΝΑ INVERTER (/v1/api/inverterDetail) ---
+# --- ΛΕΠΤΟΜΕΡΕΙΕΣ ΑΝΑ INVERTER ---
 def get_inverter_detail(inv_id: str, inv_sn: str) -> dict:
     try:
         payload = {}
@@ -98,29 +98,104 @@ def get_inverter_detail(inv_id: str, inv_sn: str) -> dict:
         print(f"Προειδοποίηση inverterDetail ({inv_sn}): {e}")
         return {}
 
-# --- ΔΕΔΟΜΕΝΑ SOLIS (LIVE Ή MOCK) ---
-def get_solis_data():
+# --- ΙΣΤΟΡΙΚΑ ΣΤΑΤΙΣΤΙΚΑ ΣΤΑΘΜΟΥ (ΗΜΕΡΑ / ΜΗΝΑΣ / ΕΤΟΣ) ---
+def get_station_history(station_id: str, now_athens: datetime) -> dict:
+    history = {"daily": [], "monthly": [], "yearly": []}
+    if not station_id:
+        return history
+
+    # 1. Ημερήσια παραγωγή τρέχοντος μήνα (kWh)
+    try:
+        month_str = now_athens.strftime("%Y-%m")
+        res_day = solis_request("/v1/api/stationDayEnergyList", {
+            "id": str(station_id),
+            "money": "EUR",
+            "time": month_str,
+            "timeZone": 2
+        })
+        day_records = res_day.get("data") or []
+        if isinstance(day_records, dict):
+            day_records = day_records.get("records", [])
+        for r in day_records:
+            val = pick_float(r, ["energy", "eToday", "dayEnergy"])
+            if str(r.get("energyStr", "")).strip() == "MWh":
+                val *= 1000.0
+            date_label = str(r.get("dateStr") or r.get("date") or "")
+            history["daily"].append({
+                "date": date_label,
+                "kwh": round(val, 1)
+            })
+    except Exception as e:
+        print(f"Προειδοποίηση stationDayEnergyList: {e}")
+
+    # 2. Μηνιαία παραγωγή τρέχοντος έτους (kWh)
+    try:
+        year_str = now_athens.strftime("%Y")
+        res_month = solis_request("/v1/api/stationMonthEnergyList", {
+            "id": str(station_id),
+            "money": "EUR",
+            "time": year_str
+        })
+        month_records = res_month.get("data") or []
+        if isinstance(month_records, dict):
+            month_records = month_records.get("records", [])
+        for r in month_records:
+            val = pick_float(r, ["energy", "eMonth", "monthEnergy"])
+            if str(r.get("energyStr", "")).strip() == "MWh":
+                val *= 1000.0
+            date_label = str(r.get("dateStr") or r.get("date") or "")
+            history["monthly"].append({
+                "month": date_label,
+                "kwh": round(val, 1)
+            })
+    except Exception as e:
+        print(f"Προειδοποίηση stationMonthEnergyList: {e}")
+
+    # 3. Ετήσια παραγωγή όλων των ετών (kWh)
+    try:
+        res_year = solis_request("/v1/api/stationYearEnergyList", {
+            "id": str(station_id),
+            "money": "EUR"
+        })
+        year_records = res_year.get("data") or []
+        if isinstance(year_records, dict):
+            year_records = year_records.get("records", [])
+        for r in year_records:
+            val = pick_float(r, ["energy", "eYear", "yearEnergy"])
+            if str(r.get("energyStr", "")).strip() == "MWh":
+                val *= 1000.0
+            date_label = str(r.get("dateStr") or r.get("date") or "")
+            history["yearly"].append({
+                "year": date_label,
+                "kwh": round(val, 1)
+            })
+    except Exception as e:
+        print(f"Προειδοποίηση stationYearEnergyList: {e}")
+
+    print(f"Ιστορικό Solis: {len(history['daily'])} μέρες, {len(history['monthly'])} μήνες, {len(history['yearly'])} έτη.")
+    return history
+
+# --- ΔΕΔΟΜΕΝΑ SOLIS ---
+def get_solis_data(now_athens: datetime):
     if MOCK_MODE:
         now_ms = int(time.time() * 1000)
         return [
             {"sn": "105B60_INV1", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 1", "state": 1, "pac": 68.4, "eToday": 412.5, "eMonth": 4920.0, "inverterTemperature": 38.2, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV2", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 2", "state": 1, "pac": 69.1, "eToday": 418.0, "eMonth": 4950.0, "inverterTemperature": 39.0, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV3", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 3", "state": 1, "pac": 67.9, "eToday": 410.2, "eMonth": 4890.0, "inverterTemperature": 37.8, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV4", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 4", "state": 1, "pac": 68.8, "eToday": 415.8, "eMonth": 4935.0, "inverterTemperature": 38.5, "dataTimestamp": now_ms},
-            {"sn": "105B60_INV5", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 5", "state": 1, "pac": 68.2, "eToday": 413.5, "eMonth": 4915.0, "inverterTemperature": 38.1, "dataTimestamp": now_ms},
-        ], {}
+        ], {}, {"daily": [], "monthly": [], "yearly": []}
 
     stations_res = solis_request("/v1/api/userStationList", {"pageNo": 1, "pageSize": 20})
     station_records = stations_res.get("data", {}).get("page", {}).get("records", [])
 
     inv_payload = {"pageNo": 1, "pageSize": 50}
     target_station = {}
+    station_id = ""
     if station_records:
         target_station = next(
             (s for s in station_records if "koutsokostas" in str(s.get("stationName", "")).lower() or "zillion" in str(s.get("stationName", "")).lower()),
             station_records[0]
         )
-        inv_payload["stationId"] = str(target_station.get("id"))
+        station_id = str(target_station.get("id", ""))
+        inv_payload["stationId"] = station_id
 
     res = solis_request("/v1/api/inverterList", inv_payload)
     records = res.get("data", {}).get("page", {}).get("records", [])
@@ -133,14 +208,13 @@ def get_solis_data():
     ]
     final_list = active_inverters if active_inverters else records
 
-    # Εμπλουτισμός κάθε inverter με inverterDetail (μήνας, θερμοκρασία, AC/DC)
     enriched_list = []
     for inv in final_list:
         detail = get_inverter_detail(inv.get("id", ""), inv.get("sn", ""))
-        merged = {**inv, **detail}
-        enriched_list.append(merged)
+        enriched_list.append({**inv, **detail})
 
-    return enriched_list, target_station
+    history = get_station_history(station_id, now_athens)
+    return enriched_list, target_station, history
 
 # --- ΑΠΟΣΤΟΛΗ EMAIL ALERT ---
 def send_email_alert(subject: str, body: str):
@@ -161,7 +235,7 @@ def send_email_alert(subject: str, body: str):
         server.sendmail(SMTP_EMAIL, recipients, msg.as_string())
     print(f"Email alert εστάλη σε {len(recipients)} παραλήπτες: {subject}")
 
-# --- ΕΛΕΓΧΟΣ ΗΛΙΟΦΑΝΕΙΑΣ (ΩΡΑ ΕΛΛΑΔΑΣ) ---
+# --- ΕΛΕΓΧΟΣ ΗΛΙΟΦΑΝΕΙΑΣ ---
 def is_daylight_hours(dt_athens: datetime) -> bool:
     month = dt_athens.month
     hour = dt_athens.hour + dt_athens.minute / 60.0
@@ -178,7 +252,7 @@ def main():
     now_athens = datetime.now(ZoneInfo("Europe/Athens"))
     now_ms = int(time.time() * 1000)
 
-    inverters_raw, station_info = get_solis_data()
+    inverters_raw, station_info, history = get_solis_data(now_athens)
     
     processed_inverters = []
     total_pac_kw = 0.0
@@ -208,7 +282,6 @@ def main():
 
         temp_c = pick_float(inv, ["inverterTemperature", "temperature", "temp", "moduleTemp"])
         
-        # AC τάσεις φάσεων & DC ισχύς για διαγνωστικά
         v_ac1 = pick_float(inv, ["uAc1", "uab", "ua"])
         v_ac2 = pick_float(inv, ["uAc2", "ubc", "ub"])
         v_ac3 = pick_float(inv, ["uAc3", "uca", "uc"])
@@ -296,7 +369,8 @@ def main():
         "est_revenue_today_eur": round(total_etoday_kwh * 0.07, 2),
         "est_revenue_month_eur": round(total_emonth_kwh * 0.07, 2),
         "outage_alert_sent": was_alert_sent,
-        "inverters": processed_inverters
+        "inverters": processed_inverters,
+        "history": history
     }
 
     park_ref.set(park_data, merge=True)
