@@ -171,26 +171,35 @@ def get_inverters_history(inverters: list, station_id: str, now_athens: datetime
         except Exception as e:
             print(f"Προειδοποίηση inverterYear ({inv_sn}): {e}")
 
-    # 3. Ετήσια παραγωγή όλων των ετών (/v1/api/stationYearEnergyList - ήδη δοκιμασμένο)
-    if station_id:
+    # 3. Ετήσια παραγωγή όλων των ετών (/v1/api/inverterAll για κάθε ενεργό inverter)
+    yearly_map = {}
+    for idx, inv in enumerate(inverters):
+        inv_id = str(inv.get("id", ""))
+        inv_sn = str(inv.get("sn", ""))
+        if not inv_sn and not inv_id:
+            continue
         try:
             time.sleep(0.5)
-            res_y = solis_request("/v1/api/stationYearEnergyList", {
-                "id": str(station_id),
+            r_all = solis_request("/v1/api/inverterAll", {
+                "id": inv_id,
+                "sn": inv_sn,
                 "money": "EUR",
-                "time": year_str,
                 "timeZone": 2
             }, retries=2)
-            y_rows = res_y.get("data") or []
-            if isinstance(y_rows, dict):
-                y_rows = y_rows.get("records", [])
-            for r in y_rows:
-                y_key = str(r.get("dateStr") or r.get("date") or "")
-                val_kwh = pick_float(r, ["energy", "eYear", "yearEnergy"])
+            rows = r_all.get("data") or []
+            if isinstance(rows, dict):
+                rows = rows.get("records", [])
+            if idx == 0:
+                print(f"Sample inverterAll ({inv_sn}): {len(rows)} έτη", rows[:3] if rows else "ΚΕΝΟ")
+            for r in rows:
+                y_key = str(r.get("dateStr") or r.get("date") or r.get("year") or "")[:4]
+                val = normalize_solis_energy_kwh(r, ["energy", "eYear", "yearEnergy"])
                 if y_key:
-                    yearly_list.append({"year": y_key, "kwh": round(val_kwh, 1)})
+                    yearly_map[y_key] = yearly_map.get(y_key, 0.0) + val
         except Exception as e:
-            print(f"Προειδοποίηση stationYearEnergyList: {e}")
+            print(f"Προειδοποίηση inverterAll ({inv_sn}): {e}")
+
+    yearly_list = [{"year": k, "kwh": round(yearly_map[k], 1)} for k in sorted(yearly_map.keys())]
 
     history = {
         "daily": [{"date": k, "kwh": round(daily_map[k], 1)} for k in sorted(daily_map.keys())],
