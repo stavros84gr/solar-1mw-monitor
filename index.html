@@ -445,6 +445,7 @@
       solisChartMode = mode;
       ["daily", "monthly", "yearly"].forEach(m => {
         const btn = document.getElementById(`btn-chart-${m}`);
+        if (!btn) return;
         btn.className = m === mode
           ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
           : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
@@ -454,10 +455,10 @@
 
     function renderSolisHistoryChart() {
       const ctx = document.getElementById("solis-history-chart");
-      if (!ctx || !latestSolisData) return;
+      const subtitle = document.getElementById("solis-chart-subtitle");
+      if (!ctx || !subtitle || !latestSolisData) return;
 
       const hist = latestSolisData.history || { daily: [], monthly: [], yearly: [] };
-      const subtitle = document.getElementById("solis-chart-subtitle");
 
       let labels = [];
       let values = [];
@@ -485,7 +486,15 @@
         subtitle.textContent = "Συνολική ετήσια παραγωγή ανά έτος λειτουργίας (MWh)";
         unit = "MWh";
         barColor = "rgba(251, 191, 36, 0.85)";
-        const rows = hist.yearly || [];
+        let rows = hist.yearly || [];
+        if (rows.length === 0 && (hist.monthly || []).length > 0) {
+          const byYear = {};
+          for (const m of hist.monthly) {
+            const yr = (m.month || "2026").slice(0, 4);
+            byYear[yr] = (byYear[yr] || 0) + Number(m.kwh || 0);
+          }
+          rows = Object.keys(byYear).sort().map(yr => ({ year: yr, kwh: byYear[yr] }));
+        }
         labels = rows.map(r => r.year);
         values = rows.map(r => +(Number(r.kwh || 0) / 1000).toFixed(2));
       }
@@ -538,284 +547,6 @@
             y: {
               grid: { color: "rgba(51, 65, 85, 0.25)" },
               ticks: { color: "#94a3b8", callback: v => `${v} ${unit}` }
-            }
-          }
-        }
-      });
-    }
-
-    function renderFinanceView() {
-      const selectedPark = document.getElementById("filter-park").value;
-      const filtered = selectedPark === "ALL"
-        ? allSettlements
-        : allSettlements.filter(s => s.park === selectedPark);
-
-      const byMonth = {};
-      for (const item of filtered) {
-        const mKey = item.month || "Άγνωστο";
-        if (!byMonth[mKey]) {
-          byMonth[mKey] = {
-            month: mKey,
-            items: [],
-            monthlyOpt: [],
-            weeklyOpt: [],
-            dapeep: []
-          };
-        }
-        byMonth[mKey].items.push(item);
-        if (item.type?.includes("ΔΑΠΕΕΠ")) byMonth[mKey].dapeep.push(item);
-        else if (item.type?.includes("Μηνιαία")) byMonth[mKey].monthlyOpt.push(item);
-        else byMonth[mKey].weeklyOpt.push(item);
-      }
-
-      const sortedMonths = Object.keys(byMonth).sort((a, b) => b.localeCompare(a));
-
-      let grandOptimus = 0;
-      let grandDapeep = 0;
-      let grandMwh = 0;
-      let weightedPriceSum = 0;
-      let pricedMwhSum = 0;
-
-      const chartLabels = [];
-      const chartOptimus = [];
-      const chartDapeep = [];
-      const chartMwh = [];
-
-      const monthSummaries = sortedMonths.map(mKey => {
-        const grp = byMonth[mKey];
-        const hasMonthly = grp.monthlyOpt.length > 0;
-
-        const optEur = hasMonthly
-          ? grp.monthlyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0)
-          : grp.weeklyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
-
-        const optMwh = hasMonthly
-          ? grp.monthlyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0)
-          : grp.weeklyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0);
-
-        const dapEur = grp.dapeep.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
-
-        const weeklySumEur = grp.weeklyOpt.reduce((acc, x) => acc + Number(x.total_paid || 0), 0);
-        const weeklySumMwh = grp.weeklyOpt.reduce((acc, x) => acc + Number(x.mwh || 0), 0);
-
-        const sourceForPrice = hasMonthly ? grp.monthlyOpt : grp.weeklyOpt;
-        for (const r of sourceForPrice) {
-          const m = Number(r.mwh || 0);
-          const p = Number(r.avg_price || 0);
-          if (m > 0 && p > 0) {
-            weightedPriceSum += m * p;
-            pricedMwhSum += m;
-          }
-        }
-
-        grandOptimus += optEur;
-        grandDapeep += dapEur;
-        grandMwh += optMwh;
-
-        return {
-          mKey,
-          grp,
-          hasMonthly,
-          optEur,
-          optMwh,
-          dapEur,
-          totalEur: optEur + dapEur,
-          weeklySumEur,
-          weeklySumMwh
-        };
-      });
-
-      document.getElementById("fin-kpi-total").textContent = `${(grandOptimus + grandDapeep).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-      document.getElementById("fin-kpi-sub").textContent = `${sortedMonths.length} μήνες στο ιστορικό`;
-      document.getElementById("fin-kpi-optimus").textContent = `${grandOptimus.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-      document.getElementById("fin-kpi-dapeep").textContent = `${grandDapeep.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-      document.getElementById("fin-kpi-mwh").textContent = `${grandMwh.toFixed(3)} MWh`;
-      const avgDam = pricedMwhSum > 0 ? (weightedPriceSum / pricedMwhSum).toFixed(2) : "--";
-      document.getElementById("fin-kpi-avg").textContent = `Μέση Τιμή DAM: ${avgDam} €/MWh`;
-
-      const chrono = [...monthSummaries].reverse();
-      for (const s of chrono) {
-        chartLabels.push(formatMonthName(s.mKey));
-        chartOptimus.push(+s.optEur.toFixed(2));
-        chartDapeep.push(+s.dapEur.toFixed(2));
-        chartMwh.push(+s.optMwh.toFixed(3));
-      }
-      renderFinanceChart(chartLabels, chartOptimus, chartDapeep, chartMwh);
-
-      const container = document.getElementById("monthly-accordions");
-      if (monthSummaries.length === 0) {
-        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρισμένες εκκαθαρίσεις για το επιλεγμένο φίλτρο.</div>`;
-        return;
-      }
-
-      container.innerHTML = monthSummaries.map(s => {
-        const isOpen = openMonths.has(s.mKey);
-        const statusBadge = s.hasMonthly
-          ? `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Οριστική Μηνιαία</span>`
-          : `<span class="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Εβδομαδιαίες (Εκκρεμεί Μηνιαία)</span>`;
-
-        const sortedRows = [
-          ...s.grp.monthlyOpt,
-          ...s.grp.dapeep,
-          ...s.grp.weeklyOpt.sort((a, b) => (b.period || "").localeCompare(a.period || ""))
-        ];
-
-        const rowsHtml = sortedRows.map(d => {
-          const isMonthly = d.type?.includes("Μηνιαία");
-          const isDapeep = d.type?.includes("ΔΑΠΕΕΠ");
-          const rowBg = isMonthly ? "bg-emerald-950/20" : isDapeep ? "bg-purple-950/20" : "hover:bg-slate-850/60";
-          const badge = isDapeep
-            ? `<span class="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-medium">ΔΑΠΕΕΠ Ενίσχυση</span>`
-            : isMonthly
-            ? `<span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium">Optimus Μηνιαία</span>`
-            : `<span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300">Optimus Εβδομαδιαία</span>`;
-
-          return `
-            <tr class="${rowBg}">
-              <td class="px-5 py-3 font-medium text-white">${d.period || d.month}</td>
-              <td class="px-5 py-3">${badge}</td>
-              <td class="px-5 py-3 text-slate-300 text-xs">${d.park}</td>
-              <td class="px-5 py-3 text-slate-200">${Number(d.mwh) > 0 ? Number(d.mwh).toFixed(3) + " MWh" : "—"}</td>
-              <td class="px-5 py-3 text-slate-300">${Number(d.avg_price) > 0 ? Number(d.avg_price).toFixed(2) + " €" : "—"}</td>
-              <td class="px-5 py-3 font-bold ${isDapeep ? 'text-purple-400' : 'text-emerald-400'}">${Number(d.total_paid).toFixed(2)} €</td>
-              <td class="px-4 py-3 text-right">
-                <button onclick="deleteSettlement('${d.id}')" title="Διαγραφή εγγραφής" class="text-slate-500 hover:text-red-400 text-xs cursor-pointer">🗑️</button>
-              </td>
-            </tr>
-          `;
-        }).join("");
-
-        const weeklyFooter = s.grp.weeklyOpt.length > 0 ? `
-          <tr class="bg-slate-850/90 text-xs border-t border-slate-700">
-            <td colspan="3" class="px-5 py-2.5 text-slate-400 font-medium">
-              Άθροισμα ${s.grp.weeklyOpt.length} εβδομαδιαίων εκκαθαρίσεων (${s.weeklySumMwh.toFixed(3)} MWh)
-            </td>
-            <td class="px-5 py-2.5 font-semibold text-slate-200">${s.weeklySumMwh.toFixed(3)} MWh</td>
-            <td class="px-5 py-2.5 text-slate-400">—</td>
-            <td class="px-5 py-2.5 font-bold text-sky-400">${s.weeklySumEur.toFixed(2)} €</td>
-            <td></td>
-          </tr>
-        ` : "";
-
-        return `
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-            <button onclick="toggleMonthAccordion('${s.mKey}')" class="w-full p-5 flex flex-wrap items-center justify-between gap-4 text-left hover:bg-slate-850/50 transition cursor-pointer">
-              <div class="flex items-center gap-3">
-                <span class="text-slate-400 text-sm transition-transform ${isOpen ? 'rotate-90' : ''}">▶</span>
-                <div>
-                  <div class="flex items-center gap-2.5">
-                    <h4 class="text-base font-bold text-white">${formatMonthName(s.mKey)}</h4>
-                    ${statusBadge}
-                  </div>
-                  <p class="text-xs text-slate-400 mt-0.5">${s.grp.items.length} παραστατικά • Παραγωγή: <strong class="text-slate-200">${s.optMwh.toFixed(3)} MWh</strong></p>
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-6 text-right">
-                <div>
-                  <p class="text-[11px] text-slate-400">Optimus</p>
-                  <p class="text-sm font-bold text-sky-400">${s.optEur.toFixed(2)} €</p>
-                </div>
-                <div>
-                  <p class="text-[11px] text-slate-400">ΔΑΠΕΕΠ</p>
-                  <p class="text-sm font-bold text-purple-400">${s.dapEur.toFixed(2)} €</p>
-                </div>
-                <div class="pl-4 border-l border-slate-800">
-                  <p class="text-[11px] text-slate-400">Σύνολο Μήνα</p>
-                  <p class="text-base font-bold text-emerald-400">${s.totalEur.toFixed(2)} €</p>
-                </div>
-              </div>
-            </button>
-
-            <div class="${isOpen ? '' : 'hidden'} border-t border-slate-800 overflow-x-auto">
-              <table class="w-full text-left text-sm">
-                <thead class="bg-slate-850 text-slate-400 text-[11px] uppercase">
-                  <tr>
-                    <th class="px-5 py-2.5">Περίοδος</th>
-                    <th class="px-5 py-2.5">Είδος</th>
-                    <th class="px-5 py-2.5">Πάρκο</th>
-                    <th class="px-5 py-2.5">Ενέργεια</th>
-                    <th class="px-5 py-2.5">Τιμή DAM</th>
-                    <th class="px-5 py-2.5">Καθαρή Πίστωση</th>
-                    <th class="px-4 py-2.5"></th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/80">
-                  ${rowsHtml}
-                  ${weeklyFooter}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function renderFinanceChart(labels, optimusData, dapeepData, mwhData) {
-      const ctx = document.getElementById("finance-chart");
-      if (!ctx) return;
-      if (financeChartInstance) financeChartInstance.destroy();
-
-      financeChartInstance = new Chart(ctx, {
-        type: "bar",
-        data: {
-          labels,
-          datasets: [
-            {
-              label: "Optimus (€)",
-              data: optimusData,
-              backgroundColor: "rgba(56, 189, 248, 0.85)",
-              borderRadius: 6,
-              yAxisID: "y"
-            },
-            {
-              label: "ΔΑΠΕΕΠ (€)",
-              data: dapeepData,
-              backgroundColor: "rgba(192, 132, 252, 0.85)",
-              borderRadius: 6,
-              yAxisID: "y"
-            },
-            {
-              label: "Παραγωγή (MWh)",
-              data: mwhData,
-              type: "line",
-              borderColor: "#fbbf24",
-              backgroundColor: "#fbbf24",
-              borderWidth: 2.5,
-              tension: 0.3,
-              pointRadius: 4,
-              yAxisID: "y1"
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: "index", intersect: false },
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              backgroundColor: "#0f172a",
-              borderColor: "#334155",
-              borderWidth: 1
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: "rgba(51, 65, 85, 0.3)" },
-              ticks: { color: "#94a3b8", font: { size: 11 } }
-            },
-            y: {
-              type: "linear",
-              position: "left",
-              grid: { color: "rgba(51, 65, 85, 0.3)" },
-              ticks: { color: "#94a3b8", callback: v => v + " €" }
-            },
-            y1: {
-              type: "linear",
-              position: "right",
-              grid: { drawOnChartArea: false },
-              ticks: { color: "#fbbf24", callback: v => v + " MWh" }
             }
           }
         }
@@ -984,10 +715,7 @@
     document.getElementById("ai-copy-btn").addEventListener("click", () => {
       if (!latestSolisData) return;
       const d = latestSolisData;
-      const invSummary = (d.inverters || []).map(i => {
-        const vacStr = Array.isArray(i.vac) && i.vac[0] ? `, Vac [${i.vac.join("/")}V]` : "";
-        return `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Μήνας ${(Number(i.emonth_kwh)/1000).toFixed(2)} MWh, Θερμ. ${i.temp_c}°C${vacStr}`;
-      }).join("\n");
+      const invSummary = (d.inverters || []).map(i => `- ${i.name}: ${i.online ? 'Online' : 'OFFLINE'}, ${i.pac_kw} kW, Σήμερα ${i.etoday_kwh} kWh, Θερμ. ${i.temp_c}°C`).join("\n");
       const text = `Ανάλυσε την τρέχουσα εικόνα του Φ/Β πάρκου KOUTSOKOSTAS STAVROS (Solis 500 kW, τιμή αναφοράς 70 €/MWh):\n` +
         `Ενημέρωση: ${d.updated_at}\n` +
         `Στιγμιαία Ισχύς: ${d.total_pac_kw} kW | Σημερινή Παραγωγή: ${d.total_etoday_kwh} kWh (~${d.est_revenue_today_eur} €) | Μηνιαία: ${(d.total_emonth_kwh/1000).toFixed(2)} MWh (~${d.est_revenue_month_eur} €)\n` +
