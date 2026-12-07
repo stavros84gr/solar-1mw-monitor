@@ -20,9 +20,8 @@ MOCK_MODE = os.getenv("MOCK_MODE", "false").strip().lower() == "true"
 SOLIS_API_URL = os.getenv("SOLIS_API_URL", "https://www.soliscloud.com:13333").strip().rstrip("/")
 SOLIS_KEY_ID = os.getenv("SOLIS_KEY_ID", "").strip()
 SOLIS_KEY_SECRET = os.getenv("SOLIS_KEY_SECRET", "").strip()
-ACTIVE_FILTER_KEYWORD = "ZILLION"  # Φιλτράρει μόνο τα 5 ενεργά inverters
+ACTIVE_FILTER_KEYWORD = "ZILLION"
 
-# Ρυθμίσεις Email Alert (Gmail App Password)
 SMTP_EMAIL = os.getenv("SMTP_EMAIL", "").strip()
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
 ALERT_TO_EMAIL = os.getenv("ALERT_TO_EMAIL", "").strip()
@@ -85,6 +84,20 @@ def pick_float(d: dict, keys: list, default: float = 0.0) -> float:
                 continue
     return default
 
+# --- ΛΕΠΤΟΜΕΡΕΙΕΣ ΑΝΑ INVERTER (/v1/api/inverterDetail) ---
+def get_inverter_detail(inv_id: str, inv_sn: str) -> dict:
+    try:
+        payload = {}
+        if inv_id:
+            payload["id"] = str(inv_id)
+        if inv_sn:
+            payload["sn"] = str(inv_sn)
+        res = solis_request("/v1/api/inverterDetail", payload)
+        return res.get("data") or {}
+    except Exception as e:
+        print(f"Προειδοποίηση inverterDetail ({inv_sn}): {e}")
+        return {}
+
 # --- ΔΕΔΟΜΕΝΑ SOLIS (LIVE Ή MOCK) ---
 def get_solis_data():
     if MOCK_MODE:
@@ -120,12 +133,14 @@ def get_solis_data():
     ]
     final_list = active_inverters if active_inverters else records
 
-    if final_list:
-        sample = final_list[0]
-        energy_keys = {k: v for k, v in sample.items() if any(w in k.lower() for w in ["day", "month", "temp", "energy", "total", "pac"])}
-        print("Solis Inverter Sample Fields:", json.dumps(energy_keys, ensure_ascii=False))
+    # Εμπλουτισμός κάθε inverter με inverterDetail (μήνας, θερμοκρασία, AC/DC)
+    enriched_list = []
+    for inv in final_list:
+        detail = get_inverter_detail(inv.get("id", ""), inv.get("sn", ""))
+        merged = {**inv, **detail}
+        enriched_list.append(merged)
 
-    return final_list, target_station
+    return enriched_list, target_station
 
 # --- ΑΠΟΣΤΟΛΗ EMAIL ALERT ---
 def send_email_alert(subject: str, body: str):
@@ -192,6 +207,14 @@ def main():
             e_month *= 1000.0
 
         temp_c = pick_float(inv, ["inverterTemperature", "temperature", "temp", "moduleTemp"])
+        
+        # AC τάσεις φάσεων & DC ισχύς για διαγνωστικά
+        v_ac1 = pick_float(inv, ["uAc1", "uab", "ua"])
+        v_ac2 = pick_float(inv, ["uAc2", "ubc", "ub"])
+        v_ac3 = pick_float(inv, ["uAc3", "uca", "uc"])
+        dc_pac = pick_float(inv, ["dcPac"])
+        if dc_pac > 500 or str(inv.get("dcPacStr", "")).strip() == "W":
+            dc_pac /= 1000.0
 
         total_pac_kw += pac
         total_etoday_kwh += e_today
@@ -203,13 +226,14 @@ def main():
             "online": is_online,
             "state_code": state,
             "pac_kw": round(pac, 2),
+            "dc_pac_kw": round(dc_pac, 2),
             "etoday_kwh": round(e_today, 2),
             "emonth_kwh": round(e_month, 2),
             "temp_c": round(temp_c, 1),
+            "vac": [round(v_ac1, 1), round(v_ac2, 1), round(v_ac3, 1)],
             "minutes_since_update": round(minutes_since_update, 1)
         })
 
-    # Fallback στα σύνολα του σταθμού αν τα inverter records είχαν 0
     if total_etoday_kwh == 0 and station_info:
         st_today = pick_float(station_info, ["dayEnergy", "eToday", "etoday"])
         if str(station_info.get("dayEnergyStr", "")).strip() == "MWh":
