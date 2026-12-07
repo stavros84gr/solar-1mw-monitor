@@ -15,18 +15,17 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 
 # --- ΡΥΘΜΙΣΕΙΣ & SECRETS ---
-MOCK_MODE = os.getenv("MOCK_MODE", "true").lower() == "true"
+MOCK_MODE = os.getenv("MOCK_MODE", "false").strip().lower() == "true"
 
-SOLIS_API_URL = os.getenv("SOLIS_API_URL", "https://www.soliscloud.com:13333")
-SOLIS_KEY_ID = os.getenv("SOLIS_KEY_ID", "")
-SOLIS_KEY_SECRET = os.getenv("SOLIS_KEY_SECRET", "")
-PLANT_ID = "105B60"
+SOLIS_API_URL = os.getenv("SOLIS_API_URL", "https://www.soliscloud.com:13333").strip().rstrip("/")
+SOLIS_KEY_ID = os.getenv("SOLIS_KEY_ID", "").strip()
+SOLIS_KEY_SECRET = os.getenv("SOLIS_KEY_SECRET", "").strip()
 ACTIVE_FILTER_KEYWORD = "ZILLION"  # Φιλτράρει μόνο τα 5 ενεργά inverters
 
 # Ρυθμίσεις Email Alert (Gmail App Password)
-SMTP_EMAIL = os.getenv("SMTP_EMAIL", "")
-SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
-ALERT_TO_EMAIL = os.getenv("ALERT_TO_EMAIL", "")
+SMTP_EMAIL = os.getenv("SMTP_EMAIL", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
+ALERT_TO_EMAIL = os.getenv("ALERT_TO_EMAIL", "").strip()
 
 # --- ΑΡΧΙΚΟΠΟΙΗΣΗ FIREBASE ---
 def init_firebase():
@@ -71,9 +70,15 @@ def solis_request(endpoint: str, payload: dict) -> dict:
         "Authorization": f"API {SOLIS_KEY_ID}:{signature}"
     }
     
-    response = requests.post(f"{SOLIS_API_URL}{endpoint}", data=body_str, headers=headers, timeout=20)
-    response.raise_for_status()
-    return response.json()
+    url = f"{SOLIS_API_URL}{endpoint}"
+    response = requests.post(url, data=body_str, headers=headers, timeout=20)
+    if response.status_code != 200:
+        raise RuntimeError(f"HTTP {response.status_code} από {url}: {response.text}")
+    
+    data = response.json()
+    if not data.get("success") or data.get("data") is None:
+        raise RuntimeError(f"Solis API Error ({endpoint}): {json.dumps(data, ensure_ascii=False)}")
+    return data
 
 # --- ΔΕΔΟΜΕΝΑ SOLIS (LIVE Ή MOCK) ---
 def get_solis_data():
@@ -87,22 +92,34 @@ def get_solis_data():
             {"sn": "105B60_INV5", "stationName": "ZILLION - KOUTSOKOSTAS STAVROS 5", "state": 1, "pac": 68.2, "eToday": 413.5, "eMonth": 4915.0, "eTotal": 637900.0, "inverterTemperature": 38.1, "dataTimestamp": now_ms},
         ]
 
-    payload = {
-        "pageNo": 1,
-        "pageSize": 50,
-        "stationId": PLANT_ID
-    }
-    res = solis_request("/v1/api/inverterList", payload)
+    # 1. Βρίσκουμε αυτόματα το πραγματικό αριθμητικό stationId
+    stations_res = solis_request("/v1/api/userStationList", {"pageNo": 1, "pageSize": 20})
+    station_records = stations_res.get("data", {}).get("page", {}).get("records", [])
+    print(f"Βρέθηκαν {len(station_records)} σταθμοί στο SolisCloud:", [f"{s.get('stationName')} (ID: {s.get('id')})" for s in station_records])
+
+    inv_payload = {"pageNo": 1, "pageSize": 50}
+    if station_records:
+        # Προτιμάμε όποιον σταθμό έχει KOUTSOKOSTAS ή ZILLION, αλλιώς τον 1ο
+        target_station = next(
+            (s for s in station_records if "koutsokostas" in str(s.get("stationName", "")).lower() or "zillion" in str(s.get("stationName", "")).lower()),
+            station_records[0]
+        )
+        inv_payload["stationId"] = str(target_station.get("id"))
+
+    # 2. Φέρνουμε τη λίστα των inverters
+    res = solis_request("/v1/api/inverterList", inv_payload)
     records = res.get("data", {}).get("page", {}).get("records", [])
-    
+    print(f"Συνολικά inverters που επέστρεψε το API: {len(records)}")
+
     active_inverters = [
         inv for inv in records
         if ACTIVE_FILTER_KEYWORD.lower() in str(inv.get("stationName", "")).lower()
         or ACTIVE_FILTER_KEYWORD.lower() in str(inv.get("inverterName", "")).lower()
+        or ACTIVE_FILTER_KEYWORD.lower() in str(inv.get("collectorName", "")).lower()
     ]
     return active_inverters if active_inverters else records
 
-# --- ΑΠΟΣΤΟΛΗ EMAIL ALERT (ΣΕ ΕΝΑ Ή ΠΟΛΛΑ EMAILS) ---
+# --- ΑΠΟΣΤΟΛΗ EMAIL ALERT ---
 def send_email_alert(subject: str, body: str):
     if not (SMTP_EMAIL and SMTP_PASSWORD and ALERT_TO_EMAIL):
         print(f"[ALERT LOG - Χωρίς SMTP]: {subject}\n{body}")
@@ -155,7 +172,10 @@ def main():
         if is_online:
             online_count += 1
 
-        pac = float(inv.get("pac", 0.0)) if is_online else 0.0
+        raw_pac = float(inv.get("pac", 0.0)) if is_online else 0.0
+        # Αν η Solis επιστρέφει W αντί για kW (π.χ. 68400 αντί 68.4), μετατρέπουμε σε kW
+        pac = (raw_pac / 1000.0) if (raw_pac > 500 or str(inv.get("pacStr", "")).strip() == "W") else raw_pac
+
         e_today = float(inv.get("eToday", 0.0))
         e_month = float(inv.get("eMonth", 0.0))
 
@@ -189,7 +209,7 @@ def main():
                 subject="🚨 ΕΠΕΙΓΟΝ: Διακοπή ρεύματος / Πτώση ασφάλειας — KOUTSOKOSTAS STAVROS (Solis 500 kW)",
                 body=(
                     f"Ώρα ελέγχου: {now_athens.strftime('%d/%m/%Y %H:%M')}\n\n"
-                    f"Πάρκο: KOUTSOKOSTAS STAVROS (Solis 500 kW - Plant ID: {PLANT_ID})\n"
+                    f"Πάρκο: KOUTSOKOSTAS STAVROS (Solis 500 kW)\n"
                     f"Και τα {len(processed_inverters)} ενεργά inverters εμφανίζονται εκτός σύνδεσης (Offline) εν ώρα ηλιοφάνειας.\n"
                     f"Πιθανή πτώση της γενικής ασφάλειας AC στον Υ/Σ (έχει κοπεί και το router/internet).\n\n"
                     f"Τελευταία καταγεγραμμένη ημερήσια παραγωγή: {round(total_etoday_kwh, 1)} kWh."
