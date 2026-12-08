@@ -234,120 +234,120 @@
           <div class="flex items-start justify-between gap-2">
             <div>
               <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">Solis Cloud • 0,070 €/kWh</span>
-              <h2 class="text-lg font-bold text-white mt-1.5">ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (500 kW)</h2>
-            </div>
-            <span id="solis-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">Αναμονή</span>
-          </div>
-          <div class="grid grid-cols-3 gap-3 bg-slate-900/70 rounded-xl p-3.5 border border-slate-800/80">
-            <div>
-              <p class="text-[11px] text-slate-400">Ισχύς (Live)</p>
-              <p id="solis-pac" class="text-lg font-bold text-amber-400 mt-0.5">0.00 kW</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Σήμερα</p>
-              <p id="solis-etoday" class="text-lg font-bold text-emerald-400 mt-0.5">0.0 kWh</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Μήνας</p>
-              <p id="solis-emonth" class="text-lg font-bold text-sky-400 mt-0.5">0.00 MWh</p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between text-xs text-slate-400">
-            <span>Εκτ. Έσοδα Μήνα: <strong id="solis-rev-month" class="text-slate-200">0.00 €</strong></span>
-            <span>Inverters: <strong id="solis-inv-count" class="text-slate-200">0/5</strong></span>
-          </div>
-        </div>
-
-        <!-- Πάρκο 2: Fronius -->
-        <div class="glass-card rounded-2xl p-5 border-l-4 border-l-sky-500 space-y-4">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-sky-400">Fronius Solar.web • 0,06578 €/kWh</span>
-              <h2 class="text-lg font-bold text-white mt-1.5">ΒΑΒΟΥΛΙΔΗΣ ΓΕΩΡΓΙΟΣ (500 kW)</h2>
-            </div>
-            <span id="fronius-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">Αναμονή</span>
-          </div>
-          <div class="grid grid-cols-3 gap-3 bg-slate-900/70 rounded-xl p-3.5 border border-slate-800/80">
-            <div>
-              <p class="text-[11px] text-slate-400">Ισχύς (Live)</p>
-              <p id="fronius-pac" class="text-lg font-bold text-amber-400 mt-0.5">0.00 kW</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Σήμερα</p>
-              <p id="fronius-etoday" class="text-lg font-bold text-emerald-400 mt-0.5">0.0 kWh</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Μήνας</p>
-              <p id="fronius-emonth" class="text-lg font-bold text-sky-400 mt-0.5">0.00 MWh</p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between text-xs text-slate-400">
-            <span>Εκτ. Έσοδα Μήνα: <strong id="fronius-rev-month" class="text-slate-200">0.00 €</strong></span>
-            <span>Inverters: <strong id="fronius-inv-count" class="text-slate-200">0/5</strong></span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Διαδραστικός Χάρτης Πάρκου Solis (KOUTSOKOSTAS STAVROS 500 kW) -->
+      <!-- Διαδραστική Διάταξη Πάρκου Solis (Σχεδιάγραμμα + Κουμπί Αεροφωτογραφίας) -->
       <section class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-              <span>🗺️</span> Διάταξη Inverters Πάρκου — ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW)
+              <span>📐</span> Διάταξη Inverters Πάρκου — ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW)
             </h3>
-            <p class="text-xs text-slate-400 mt-0.5">Πάτησε πάνω σε οποιοδήποτε Inverter (INV 1 – INV 5) πάνω στην κάτοψη για ζωντανά στοιχεία</p>
+            <p class="text-xs text-slate-400 mt-0.5">Επίλεξε Inverter (INV 1 – INV 5) για αναλυτικά στοιχεία ή πάτησε για προβολή αεροφωτογραφίας</p>
           </div>
-          <span class="text-xs font-medium text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg self-start sm:self-auto">
-            5 × Solis 100 kW
-          </span>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <button onclick="toggleParkLayoutView()" id="toggle-park-view-btn"
+              class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+              <span>🛰️</span> Αεροφωτογραφία Πάρκου
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
-          <!-- Εικόνα Κάτοψης με Διαδραστικά Pins -->
-          <div class="lg:col-span-2 relative rounded-xl overflow-hidden border border-slate-700/80 bg-slate-900 shadow-inner">
-            <img src="Solis-Park.jpg" alt="Κάτοψη Πάρκου Solis 500 kW" class="w-full h-auto block select-none"
-              onerror="this.src='https://placehold.co/900x450/0f172a/f59e0b?text=Solis-Park.jpg+(%CE%91%CE%BD%CE%AD%CE%B2%CE%B1%CF%83%CE%B5+%CF%84%CE%B7%CE%BD+%CE%B5%CE%B9%CE%BA%CF%8C%CE%BD%CE%B1+%CF%83%CF%84%CE%BF+GitHub)'" />
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <!-- Αριστερή Πλευρά: Σχεδιάγραμμα Διάταξης (Default) ή Αεροφωτογραφία (Toggle) -->
+          <div class="lg:col-span-2">
+            <!-- 1. ΚΑΘΑΡΟ ΣΧΕΔΙΑΓΡΑΜΜΑ ΔΙΑΤΑΞΗΣ (DEFAULT) -->
+            <div id="park-schematic-view" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800/80 pb-2">
+                <span>Υποσταθμός Μ.Τ. / Συλλέκτης AC (500 kW)</span>
+                <span class="text-amber-400 font-semibold">5 × Solis 100 kW</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <button onclick="selectParkInverter(0)" id="schem-inv-0"
+                  class="text-left p-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/60 hover:border-amber-400 transition cursor-pointer space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">INV 1</span>
+                    <span id="schem-st-0" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                  </div>
+                  <p id="schem-kw-0" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
+                  <p id="schem-today-0" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
+                </button>
 
-            <!-- Hotspots (Συντεταγμένες ακριβώς πάνω στα inverters της εικόνας) -->
-            <button onclick="selectParkInverter(0)" id="pin-inv-0" style="top: 13.5%; left: 31%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
-                INV 1
-              </span>
-              <span id="pin-kw-0" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-            </button>
+                <button onclick="selectParkInverter(1)" id="schem-inv-1"
+                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">INV 2</span>
+                    <span id="schem-st-1" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                  </div>
+                  <p id="schem-kw-1" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
+                  <p id="schem-today-1" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
+                </button>
 
-            <button onclick="selectParkInverter(1)" id="pin-inv-1" style="top: 25.5%; left: 33%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
-                INV 2
-              </span>
-              <span id="pin-kw-1" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-            </button>
+                <button onclick="selectParkInverter(2)" id="schem-inv-2"
+                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">INV 3</span>
+                    <span id="schem-st-2" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                  </div>
+                  <p id="schem-kw-2" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
+                  <p id="schem-today-2" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
+                </button>
 
-            <button onclick="selectParkInverter(2)" id="pin-inv-2" style="top: 38%; left: 48%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
-                INV 3
-              </span>
-              <span id="pin-kw-2" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-            </button>
+                <button onclick="selectParkInverter(3)" id="schem-inv-3"
+                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">INV 4</span>
+                    <span id="schem-st-3" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                  </div>
+                  <p id="schem-kw-3" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
+                  <p id="schem-today-3" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
+                </button>
 
-            <button onclick="selectParkInverter(3)" id="pin-inv-3" style="top: 45%; left: 53%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
-                INV 4
-              </span>
-              <span id="pin-kw-3" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-            </button>
+                <button onclick="selectParkInverter(4)" id="schem-inv-4"
+                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-white">INV 5</span>
+                    <span id="schem-st-4" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+                  </div>
+                  <p id="schem-kw-4" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
+                  <p id="schem-today-4" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
+                </button>
+              </div>
+            </div>
 
-            <button onclick="selectParkInverter(4)" id="pin-inv-4" style="top: 52%; left: 49%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
-              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
-                INV 5
-              </span>
-              <span id="pin-kw-4" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-            </button>
+            <!-- 2. ΑΕΡΟΦΩΤΟΓΡΑΦΙΑ ΠΑΡΚΟΥ (ΕΜΦΑΝΙΖΕΤΑΙ ΜΕ ΤΟ ΚΟΥΜΠΙ) -->
+            <div id="park-photo-view" class="hidden relative rounded-xl overflow-hidden border border-slate-700/80 bg-slate-900 shadow-inner">
+              <img src="Solis-Park.jpg" alt="Κάτοψη Πάρκου Solis 500 kW" class="w-full h-auto block select-none"
+                onerror="this.src='https://placehold.co/900x450/0f172a/f59e0b?text=Solis-Park.jpg'" />
+
+              <button onclick="selectParkInverter(0)" id="pin-inv-0" style="top: 14%; left: 31%;"
+                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 1</span>
+                <span id="pin-kw-0" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
+              </button>
+
+              <button onclick="selectParkInverter(1)" id="pin-inv-1" style="top: 26%; left: 33%;"
+                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 2</span>
+                <span id="pin-kw-1" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
+              </button>
+
+              <button onclick="selectParkInverter(2)" id="pin-inv-2" style="top: 38%; left: 48%;"
+                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 3</span>
+                <span id="pin-kw-2" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
+              </button>
+
+              <button onclick="selectParkInverter(3)" id="pin-inv-3" style="top: 45%; left: 53%;"
+                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 4</span>
+                <span id="pin-kw-3" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
+              </button>
+
+              <button onclick="selectParkInverter(4)" id="pin-inv-4" style="top: 52%; left: 49%;"
+                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 5</span>
+                <span id="pin-kw-4" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
+              </button>
+            </div>
           </div>
 
           <!-- Κάρτα Λεπτομερειών Επιλεγμένου Inverter -->
@@ -561,156 +561,22 @@
     let settlementsList = [];
     let currentHistoryPeriod = 'daily';
     let historyChartInstance = null;
+    let isPhotoViewOpen = false;
     window.selectedInvIdx = 0;
 
-    const ADMIN_EMAIL = "stavros84@gmail.com";
-
-    function getWelcomeGreeting(email) {
-      const e = (email || "").toLowerCase().trim();
-      if (e.startsWith("stavros84")) return "👋 Καλώς ήρθες, Σταύρο!";
-      if (e.startsWith("georbabo")) return "👋 Καλώς ήρθες, Γιώργο!";
-      if (e.includes("installer") || e.includes("zillion") || e.includes("vasil")) return "👋 Καλώς ήρθες, Βασίλη!";
-      if (e.startsWith("harikouts") || e.startsWith("harikots")) return "👋 Καλώς ήρθες, Χάρη!";
-      if (e.startsWith("gabrilos1")) return "👋 Καλώς ήρθες, Γαβριήλ!";
-      return `👋 Καλώς ήρθες, ${email}!`;
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.remove("hidden");
-      setTimeout(() => t.classList.add("hidden"), 3200);
-    }
-
-    // Καταγραφή εισόδου χρήστη στο Firestore (μία φορά ανά session)
-    async function recordUserLogin(user) {
-      try {
-        const sessionKey = `logged_${user.uid}`;
-        if (sessionStorage.getItem(sessionKey)) return;
-        const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-        await addDoc(collection(db, "login_logs"), {
-          email: user.email || "Άγνωστος",
-          uid: user.uid,
-          timestamp: Date.now(),
-          date_str: new Date().toLocaleString("el-GR"),
-          device: isMobile ? "📱 Κινητό" : "💻 Υπολογιστής"
-        });
-        sessionStorage.setItem(sessionKey, "1");
-      } catch (e) {
-        console.warn("Δεν καταγράφηκε το login log:", e);
-      }
-    }
-
-    // Έλεγχος Login
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        document.getElementById("login-screen").classList.add("hidden");
-        document.getElementById("app-screen").classList.remove("hidden");
-
-        // Προσωποποιημένο καλωσόρισμα
-        const greeting = getWelcomeGreeting(user.email);
-        const welcomeBadge = document.getElementById("welcome-user-badge");
-        if (welcomeBadge) {
-          welcomeBadge.textContent = greeting;
-          welcomeBadge.classList.remove("hidden");
-        }
-        if (!sessionStorage.getItem(`welcomed_${user.uid}`)) {
-          showToast(greeting);
-          sessionStorage.setItem(`welcomed_${user.uid}`, "1");
-        }
-
-        // Εμφάνιση κουμπιού Ιστορικού Εισόδων μόνο στον διαχειριστή
-        const logsBtn = document.getElementById("login-logs-btn");
-        if (logsBtn) {
-          if ((user.email || "").toLowerCase() === ADMIN_EMAIL) {
-            logsBtn.classList.remove("hidden");
-          } else {
-            logsBtn.classList.add("hidden");
-          }
-        }
-
-        recordUserLogin(user);
-        startRealtimeListeners();
+    window.toggleParkLayoutView = () => {
+      isPhotoViewOpen = !isPhotoViewOpen;
+      const schemEl = document.getElementById("park-schematic-view");
+      const photoEl = document.getElementById("park-photo-view");
+      const btnEl = document.getElementById("toggle-park-view-btn");
+      if (isPhotoViewOpen) {
+        schemEl.classList.add("hidden");
+        photoEl.classList.remove("hidden");
+        btnEl.innerHTML = `<span>📐</span> Σχεδιάγραμμα Διάταξης`;
       } else {
-        document.getElementById("app-screen").classList.add("hidden");
-        document.getElementById("login-screen").classList.remove("hidden");
-      }
-    });
-
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("login-email").value.trim();
-      const pass = document.getElementById("login-password").value;
-      const errBox = document.getElementById("login-error");
-      const btn = document.getElementById("login-btn");
-
-      errBox.classList.add("hidden");
-      btn.disabled = true;
-      btn.textContent = "Σύνδεση...";
-
-      try {
-        await signInWithEmailAndPassword(auth, email, pass);
-      } catch (err) {
-        errBox.textContent = "Λάθος email ή κωδικός πρόσβασης. Δοκιμάστε ξανά.";
-        errBox.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Είσοδος στο Σύστημα";
-      }
-    });
-
-    window.logoutUser = async () => {
-      await signOut(auth);
-      showToast("Αποσυνδεθήκατε.");
-    };
-
-    // Modal Ιστορικού Εισόδων
-    window.openLoginLogsModal = async () => {
-      const modal = document.getElementById("login-logs-modal");
-      const summaryBox = document.getElementById("login-logs-summary");
-      const tbody = document.getElementById("login-logs-tbody");
-      modal.classList.remove("hidden");
-      summaryBox.innerHTML = `<div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Φόρτωση...</div>`;
-      tbody.innerHTML = `<tr><td colspan="3" class="py-4 text-center text-slate-400">Φόρτωση ιστορικού...</td></tr>`;
-
-      try {
-        const qLogs = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(100));
-        const snap = await getDocs(qLogs);
-        const logs = [];
-        snap.forEach(d => logs.push(d.data()));
-
-        if (logs.length === 0) {
-          summaryBox.innerHTML = `<div class="col-span-3 bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Δεν υπάρχουν ακόμα καταγεγραμμένες είσοδοι.</div>`;
-          tbody.innerHTML = `<tr><td colspan="3" class="py-4 text-center text-slate-400">Κενό ιστορικό</td></tr>`;
-          return;
-        }
-
-        const countsByUser = {};
-        logs.forEach(item => {
-          const em = item.email || "Άγνωστος";
-          if (!countsByUser[em]) {
-            countsByUser[em] = { count: 0, last: item.date_str || new Date(item.timestamp).toLocaleString("el-GR") };
-          }
-          countsByUser[em].count += 1;
-        });
-
-        summaryBox.innerHTML = Object.entries(countsByUser).map(([email, info]) => `
-          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
-            <p class="text-[11px] font-semibold text-amber-400 truncate" title="${email}">${email}</p>
-            <p class="text-lg font-extrabold text-white mt-0.5">${info.count} <span class="text-xs font-normal text-slate-400">είσοδοι</span></p>
-            <p class="text-[10px] text-slate-400 mt-1">Τελευταία: ${info.last}</p>
-          </div>
-        `).join("");
-
-        tbody.innerHTML = logs.map(item => `
-          <tr class="hover:bg-slate-800/40">
-            <td class="py-2.5 px-3 font-medium text-slate-200">${item.email || "-"}</td>
-            <td class="py-2.5 px-3 text-slate-300">${item.date_str || new Date(item.timestamp).toLocaleString("el-GR")}</td>
-            <td class="py-2.5 px-3 text-slate-400">${item.device || "-"}</td>
-          </tr>
-        `).join("");
-      } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="3" class="py-4 text-center text-red-400">Σφάλμα ανάγνωσης: ${e.message}</td></tr>`;
+        photoEl.classList.add("hidden");
+        schemEl.classList.remove("hidden");
+        btnEl.innerHTML = `<span>🛰️</span> Αεροφωτογραφία Πάρκου`;
       }
     };
 
@@ -852,17 +718,56 @@
 
     function updateParkMapPins() {
       const invs = solisData?.inverters || [];
+      const nowHr = new Date().getHours();
+      const nightNow = (nowHr >= 21 || nowHr < 6);
       for (let i = 0; i < 5; i++) {
         const inv = invs[i];
+        const isActive = inv?.online && !(nightNow && Number(inv?.pac_kw || 0) <= 0.05);
         const kwEl = document.getElementById(`pin-kw-${i}`);
-        if (!kwEl) continue;
-        if (inv) {
-          kwEl.textContent = `${Number(inv.pac_kw || 0).toFixed(1)} kW`;
-          kwEl.className = inv.online
-            ? "mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-400 text-slate-950 shadow"
-            : "mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-700 text-slate-300 shadow";
-        } else {
-          kwEl.textContent = "-- kW";
+        if (kwEl) {
+          if (inv) {
+            kwEl.textContent = `${Number(inv.pac_kw || 0).toFixed(1)} kW`;
+            kwEl.className = isActive
+              ? "mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-400 text-slate-950 shadow"
+              : "mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-700 text-slate-300 shadow";
+          } else {
+            kwEl.textContent = "-- kW";
+          }
+        }
+        const sKw = document.getElementById(`schem-kw-${i}`);
+        const sToday = document.getElementById(`schem-today-${i}`);
+        const sSt = document.getElementById(`schem-st-${i}`);
+        if (sKw) sKw.textContent = `${Number(inv?.pac_kw || 0).toFixed(2)} kW`;
+        if (sToday) sToday.textContent = `Σήμερα: ${Number(inv?.etoday_kwh || 0).toFixed(1)} kWh`;
+        if (sSt) {
+          sSt.className = isActive
+            ? "w-2.5 h-2.5 rounded-full bg-emerald-400 status-pulse"
+            : (nightNow ? "w-2.5 h-2.5 rounded-full bg-indigo-400" : "w-2.5 h-2.5 rounded-full bg-slate-600");
+        }
+      }
+      window.selectParkInverter(window.selectedInvIdx);
+    }
+
+    window.selectParkInverter = (idx) => {
+      window.selectedInvIdx = idx;
+      const invs = solisData?.inverters || [];
+      const inv = invs[idx];
+
+      for (let i = 0; i < 5; i++) {
+        const pin = document.getElementById(`pin-inv-${i}`);
+        if (pin) {
+          const badge = pin.querySelector("span:first-child");
+          if (i === idx) {
+            badge.classList.add("ring-2", "ring-white", "scale-110");
+          } else {
+            badge.classList.remove("ring-2", "ring-white", "scale-110");
+          }
+        }
+        const schemCard = document.getElementById(`schem-inv-${i}`);
+        if (schemCard) {
+          schemCard.className = i === idx
+            ? "text-left p-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/80 transition cursor-pointer space-y-1.5"
+            : "text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5";
         }
       }
       window.selectParkInverter(window.selectedInvIdx);
