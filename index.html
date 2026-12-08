@@ -309,16 +309,16 @@
               onerror="this.src='https://placehold.co/900x450/0f172a/f59e0b?text=Solis-Park.jpg+(%CE%91%CE%BD%CE%AD%CE%B2%CE%B1%CF%83%CE%B5+%CF%84%CE%B7%CE%BD+%CE%B5%CE%B9%CE%BA%CF%8C%CE%BD%CE%B1+%CF%83%CF%84%CE%BF+GitHub)'" />
 
             <!-- Hotspots (Συντεταγμένες ακριβώς πάνω στα inverters της εικόνας) -->
-            <button onclick="selectParkInverter(0)" id="pin-inv-0" style="top: 17%; left: 32%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
+            <button onclick="selectParkInverter(0)" id="pin-inv-0" style="top: 13.5%; left: 31%;"
+              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
               <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
                 INV 1
               </span>
               <span id="pin-kw-0" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
             </button>
 
-            <button onclick="selectParkInverter(1)" id="pin-inv-1" style="top: 23%; left: 32%;"
-              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
+            <button onclick="selectParkInverter(1)" id="pin-inv-1" style="top: 25.5%; left: 33%;"
+              class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
               <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">
                 INV 2
               </span>
@@ -797,16 +797,20 @@
       document.getElementById("solis-etoday").textContent = `${sToday.toFixed(1)} kWh`;
       document.getElementById("solis-emonth").textContent = `${(sMonth / 1000).toFixed(2)} MWh`;
       document.getElementById("solis-rev-month").textContent = `${(sMonth * 0.07).toFixed(2)} €`;
-      const sOnline = solisData?.online_inverters ?? 0;
+      const sRawOnline = solisData?.online_inverters ?? 0;
+      const sOnline = (isNightTime && sPac <= 0.05) ? 0 : sRawOnline;
       const sTotal = solisData?.total_inverters ?? 5;
       document.getElementById("solis-inv-count").textContent = `${sOnline}/${sTotal}`;
       const sBadge = document.getElementById("solis-badge");
       if (sOnline > 0) {
         sBadge.textContent = "Online";
         sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+      } else if (isNightTime) {
+        sBadge.textContent = "🌙 Αναμονή (Νύχτα)";
+        sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30";
       } else {
-        sBadge.textContent = isNightTime ? "Αναμονή (Νύχτα)" : "Offline";
-        sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400";
+        sBadge.textContent = "Offline";
+        sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/15 text-red-400 border border-red-500/30";
       }
 
       // Fronius Card
@@ -814,7 +818,8 @@
       document.getElementById("fronius-etoday").textContent = `${fToday.toFixed(1)} kWh`;
       document.getElementById("fronius-emonth").textContent = `${(fMonth / 1000).toFixed(2)} MWh`;
       document.getElementById("fronius-rev-month").textContent = `${(fMonth * 0.06578).toFixed(2)} €`;
-      const fOnline = froniusData?.online_inverters ?? 0;
+      const fRawOnline = froniusData?.online_inverters ?? 0;
+      const fOnline = (isNightTime && fPac <= 0.05) ? 0 : fRawOnline;
       const fTotal = froniusData?.total_inverters ?? 5;
       document.getElementById("fronius-inv-count").textContent = `${fOnline}/${fTotal}`;
       const fBadge = document.getElementById("fronius-badge");
@@ -831,14 +836,9 @@
       const totAll = sTotal + fTotal;
       document.getElementById("kpi-online-inv").textContent = `${totOnline} / ${totAll}`;
       document.getElementById("kpi-inv-status-text").textContent =
-        totOnline === totAll ? "Όλα τα inverters σε λειτουργία" : `${totAll - totOnline} εκτός σύνδεσης / αναμονή`;
-
-      // Τελευταία ενημέρωση
-      const latestIso = solisData?.updated_at || froniusData?.updated_at;
-      if (latestIso) {
-        const dt = new Date(latestIso);
-        document.getElementById("last-updated-text").textContent = dt.toLocaleString("el-GR");
-      }
+        isNightTime && totalPac <= 0.05
+          ? "🌙 Νυχτερινή αναμονή (Sleep Mode)"
+          : (totOnline === totAll ? "Όλα τα inverters σε λειτουργία" : `${totAll - totOnline} εκτός σύνδεσης / αναμονή`);
 
       // Ενημέρωση Διαδραστικού Χάρτη Πάρκου Solis
       updateParkMapPins();
@@ -885,20 +885,26 @@
         }
       }
 
-      document.getElementById("selected-inv-title").textContent = `INV ${idx + 1} — ${inv?.name || "Solis 100 kW"}`;
+      document.getElementById("selected-inv-title").textContent = `INV ${idx + 1} — Solis 100 kW`;
       document.getElementById("selected-inv-sn").textContent = inv?.sn || "--";
       document.getElementById("selected-inv-pac").textContent = `${Number(inv?.pac_kw || 0).toFixed(2)} kW`;
       document.getElementById("selected-inv-etoday").textContent = `${Number(inv?.etoday_kwh || 0).toFixed(1)} kWh`;
       document.getElementById("selected-inv-emonth").textContent = `${Number(inv?.emonth_kwh || 0).toFixed(1)} kWh`;
       document.getElementById("selected-inv-temp").textContent = `${Number(inv?.temp_c || 0).toFixed(1)} °C`;
 
+      const nowHr = new Date().getHours();
+      const nightNow = (nowHr >= 21 || nowHr < 6);
+      const isInvActive = inv?.online && !(nightNow && Number(inv?.pac_kw || 0) <= 0.05);
       const stEl = document.getElementById("selected-inv-status");
-      if (inv?.online) {
+      if (isInvActive) {
         stEl.textContent = "Online";
-        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400";
+        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 whitespace-nowrap";
+      } else if (nightNow) {
+        stEl.textContent = "🌙 Αναμονή (Νύχτα)";
+        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 whitespace-nowrap";
       } else {
-        stEl.textContent = "Offline / Αναμονή";
-        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-400";
+        stEl.textContent = "Offline";
+        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-400 whitespace-nowrap";
       }
     };
 
