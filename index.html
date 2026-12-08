@@ -3,589 +3,628 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KouVa Energy — Παρακολούθηση Φ/Β Πάρκων (1 MW)</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Cpath d='M10 16H17.5V29.5L29 16H38L24.5 31.5L35 48H27L17.5 33V48H10V16Z' fill='%23ffffff'/%3E%3Cpath d='M27 48L35 48L43.5 29.5L51 16H58.5L43 48H27Z' fill='%23ef4444'/%3E%3Cpath d='M28.5 16H36L43.5 32.5L39.5 40.5L28.5 16Z' fill='%23ef4444'/%3E%3C/svg%3E" />
+  <title>KouVa Energy — Solar Command Center</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d16'/%3E%3Cpath d='M10 14H17V30L29 14H37L24 31L36 50H29L18 33L17 34V50H10V14Z' fill='%23ffffff'/%3E%3Cpath d='M29 14H36L43 40L50 14H57L46 50H39L29 14Z' fill='%23ef4444'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: { slate: { 850: '#151e2e', 950: '#090d16' } }
+        }
+      }
+    };
+  </script>
   <style>
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #0b1120;
-      color: #f1f5f9;
+    @keyframes energyFlowAnim {
+      to { stroke-dashoffset: -28; }
     }
-    .glass-card {
-      background: rgba(17, 24, 39, 0.85);
-      border: 1px solid rgba(51, 65, 85, 0.65);
-      backdrop-filter: blur(12px);
+    .energy-flow-active {
+      stroke-dasharray: 8 6;
+      animation: energyFlowAnim var(--flow-speed, 1.2s) linear infinite;
     }
-    .status-pulse {
-      animation: pulse-green 2s infinite;
+    .energy-flow-idle {
+      stroke-dasharray: 4 6;
+      opacity: 0.25;
     }
-    @keyframes pulse-green {
-      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
-      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    @keyframes pulseGridRing {
+      0%, 100% { opacity: 0.9; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.06); }
     }
-    @keyframes flow-current {
-      0% { stroke-dashoffset: 24; }
-      100% { stroke-dashoffset: 0; }
+    .grid-tower-active {
+      animation: pulseGridRing 2s ease-in-out infinite;
+      transform-origin: center;
+      transform-box: fill-box;
     }
-    .energy-flow-line {
-      stroke-dasharray: 4 4;
-      animation: flow-current 0.9s linear infinite;
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-amber-500 selection:text-slate-950">
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-amber-500 selection:text-slate-950">
 
-  <!-- ΟΘΟΝΗ ΣΥΝΔΕΣΗΣ (FIREBASE AUTH) -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
-    <div class="glass-card w-full max-w-md rounded-2xl p-8 shadow-2xl border border-slate-800">
-      <div class="flex flex-col items-center text-center mb-6">
-        <!-- Minimal Company Logo SVG (KouVa Energy) -->
-        <div class="mb-4 select-none">
-          <svg width="230" height="58" viewBox="0 0 260 66" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="KouVa Energy">
-            <path d="M12 11H21.5V28L36 11H47.5L30.5 30.5L43.5 53H33.5L21.5 32.5V53H12V11Z" fill="#FFFFFF"/>
-            <path d="M36 11H45.5L56.5 36.5L67.5 11H77L59 53H53.5L36 11Z" fill="#EF4444"/>
-            <text x="90" y="36" font-family="Inter, sans-serif" font-weight="800" font-size="29" letter-spacing="-0.5">
-              <tspan fill="#FFFFFF">Kou</tspan><tspan fill="#EF4444">Va</tspan>
-            </text>
-            <text x="91" y="52" font-family="Inter, sans-serif" font-weight="600" font-size="11.5" letter-spacing="5.8" fill="#FFFFFF">ENERGY</text>
-          </svg>
+  <!-- LOGIN SCREEN -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
+      <div class="flex items-center gap-3.5 mb-6">
+        <svg class="w-11 h-11 shrink-0" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 4H12V24L27 4H36L20 25L35 48H27L14 28L12 30.5V48H4V4Z" fill="#FFFFFF"/>
+          <path d="M27 4H35.5L44 37.5L52.5 4H61L48 48H40L27 4Z" fill="#EF4444"/>
+        </svg>
+        <div>
+          <div class="text-2xl font-extrabold tracking-tight leading-none">
+            <span class="text-white">Kou</span><span class="text-red-500">Va</span>
+          </div>
+          <div class="text-[10px] font-bold tracking-[0.28em] text-white/90 uppercase mt-1">ENERGY</div>
         </div>
-        <p class="text-sm text-slate-400">Πρόσβαση στη ζωντανή παρακολούθηση (1 MW)</p>
       </div>
-
       <form id="login-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Email Διαχειριστή</label>
-          <input type="email" id="login-email" required placeholder="email@example.com"
-            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition" />
+          <label class="block text-xs font-medium text-slate-400 mb-1">Email Διαχειριστή</label>
+          <input type="email" id="login-email" required placeholder="email@example.com" autocomplete="username"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1.5">Κωδικός Πρόσβασης</label>
-          <input type="password" id="login-password" required placeholder="••••••••"
-            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 transition" />
+          <label class="block text-xs font-medium text-slate-400 mb-1">Κωδικός Πρόσβασης</label>
+          <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
-        <div id="login-error" class="hidden text-xs text-red-400 bg-red-950/50 border border-red-800/60 rounded-xl p-3"></div>
-        <button type="submit" id="login-btn"
-          class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold shadow-lg shadow-amber-500/20 transition cursor-pointer">
+        <div id="login-error" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-2.5"></div>
+        <button type="submit"
+          class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition cursor-pointer">
           Είσοδος στο Σύστημα
         </button>
       </form>
     </div>
   </div>
 
-  <!-- ΚΥΡΙΩΣ DASHBOARD -->
-  <div id="app-screen" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <!-- MAIN DASHBOARD -->
+  <div id="dashboard-screen" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
-    <!-- Top Header -->
-    <header class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 flex-wrap">
-          <div class="shrink-0 select-none">
-            <svg width="175" height="44" viewBox="0 0 260 66" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="KouVa Energy">
-              <path d="M12 11H21.5V28L36 11H47.5L30.5 30.5L43.5 53H33.5L21.5 32.5V53H12V11Z" fill="#FFFFFF"/>
-              <path d="M36 11H45.5L56.5 36.5L67.5 11H77L59 53H53.5L36 11Z" fill="#EF4444"/>
-              <text x="90" y="36" font-family="Inter, sans-serif" font-weight="800" font-size="29" letter-spacing="-0.5">
-                <tspan fill="#FFFFFF">Kou</tspan><tspan fill="#EF4444">Va</tspan>
-              </text>
-              <text x="91" y="52" font-family="Inter, sans-serif" font-weight="600" font-size="11.5" letter-spacing="5.8" fill="#FFFFFF">ENERGY</text>
-            </svg>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <span id="live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 status-pulse"></span>
-              LIVE API
-            </span>
-            <!-- Mini Animation Ροής Ενέργειας (Πάνελ -> ΔΕΔΔΗΕ) -->
-            <div id="power-flow-widget" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-700/80 text-[11px] font-medium text-slate-300" title="Κατάσταση ροής ενέργειας προς ΔΕΔΔΗΕ">
-              <svg class="w-4 h-4 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <polygon points="3 7 15 4 21 15 9 18 3 7" fill="rgba(56,189,248,0.18)"/>
-                <line x1="9" y1="5.5" x2="15" y2="16.5"/>
-                <line x1="6" y1="12.5" x2="18" y2="9.5"/>
-                <line x1="12" y1="18" x2="12" y2="21"/>
-                <line x1="8" y1="21" x2="16" y2="21"/>
-              </svg>
-              <div id="power-flow-status" class="flex items-center">
-                <svg class="w-10 h-4" viewBox="0 0 40 16" fill="none">
-                  <line x1="2" y1="8" x2="38" y2="8" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
-                </svg>
+    <!-- TOP BAR -->
+    <header class="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-2xl px-5 py-4">
+      <div class="flex items-center gap-3.5">
+        <svg class="w-10 h-10 shrink-0" viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 4H12V24L27 4H36L20 25L35 48H27L14 28L12 30.5V48H4V4Z" fill="#FFFFFF"/>
+          <path d="M27 4H35.5L44 37.5L52.5 4H61L48 48H40L27 4Z" fill="#EF4444"/>
+        </svg>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <div class="leading-none">
+              <div class="text-lg sm:text-xl font-extrabold tracking-tight">
+                <span class="text-white">Kou</span><span class="text-red-500">Va</span>
               </div>
-              <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M12 2v20M7 6h10M5 11h14M9 22l3-11 3 11"/>
+              <div class="text-[9px] font-bold tracking-[0.28em] text-white/90 uppercase mt-0.5">ENERGY</div>
+            </div>
+            <span id="data-mode-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">LIVE API</span>
+            <!-- MINI LIVE ENERGY FLOW WIDGET (PANEL -> GRID TOWER) -->
+            <div id="header-flow-widget" class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-800 shadow-inner" title="Κατάσταση Ροής Ενέργειας προς ΔΕΔΔΗΕ">
+              <svg width="92" height="22" viewBox="0 0 92 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Solar Panel Icon (Left) -->
+                <g transform="translate(2, 3)">
+                  <polygon points="3,2 17,2 19,13 1,13" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
+                  <line x1="10" y1="2" x2="10" y2="13" stroke="#bae6fd" stroke-width="0.7"/>
+                  <line x1="2" y1="7.5" x2="18" y2="7.5" stroke="#bae6fd" stroke-width="0.7"/>
+                  <line x1="10" y1="13" x2="10" y2="16" stroke="#94a3b8" stroke-width="1.4"/>
+                  <line x1="6" y1="16" x2="14" y2="16" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
+                </g>
+
+                <!-- Base Wire -->
+                <line x1="23" y1="11" x2="69" y2="11" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+
+                <!-- STATE 1: PRODUCING (Animated Electricity Flow) -->
+                <g id="hdr-flow-producing">
+                  <line id="hdr-flow-animated-line" x1="23" y1="11" x2="69" y2="11" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" class="energy-flow-active" style="--flow-speed: 0.9s;"/>
+                  <polygon points="48,7.5 54,11 48,14.5" fill="#10b981"/>
+                </g>
+
+                <!-- STATE 2: FAULT / NO PRODUCTION DURING DAYTIME (Red X) -->
+                <g id="hdr-flow-fault" class="hidden">
+                  <circle cx="46" cy="11" r="7" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+                  <path d="M43 8L49 14M49 8L43 14" stroke="#f87171" stroke-width="1.8" stroke-linecap="round"/>
+                </g>
+
+                <!-- STATE 3: NIGHT SLEEP MODE (Moon / Zzz) -->
+                <g id="hdr-flow-sleep" class="hidden">
+                  <rect x="31" y="3" width="30" height="16" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.1"/>
+                  <text x="46" y="13.5" text-anchor="middle" fill="#a5b4fc" font-size="8.5" font-weight="bold" font-family="sans-serif">🌙 zZ</text>
+                </g>
+
+                <!-- Grid Pylon / DEI Pole (Right) -->
+                <g transform="translate(72, 2)">
+                  <line x1="9" y1="2" x2="9" y2="18" stroke="#34d399" stroke-width="1.8" stroke-linecap="round"/>
+                  <line x1="3" y1="5" x2="15" y2="5" stroke="#34d399" stroke-width="1.5" stroke-linecap="round"/>
+                  <line x1="5" y1="9" x2="13" y2="9" stroke="#34d399" stroke-width="1.3" stroke-linecap="round"/>
+                  <line x1="9" y1="5" x2="5" y2="9" stroke="#34d399" stroke-width="1"/>
+                  <line x1="9" y1="5" x2="13" y2="9" stroke="#34d399" stroke-width="1"/>
+                </g>
               </svg>
             </div>
           </div>
+          <p id="last-updated-text" class="text-xs text-slate-400 mt-1">Τελευταία ενημέρωση: Φόρτωση...</p>
         </div>
       </div>
 
-      <div class="flex flex-col lg:items-end gap-2">
+      <div class="flex flex-col items-start sm:items-end gap-2 w-full sm:w-auto">
+        <div id="welcome-user-badge" class="hidden text-xs font-semibold px-3 py-1 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap"></div>
         <div class="flex flex-wrap items-center gap-2">
-          <span id="welcome-user-badge" class="hidden px-3 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold whitespace-nowrap"></span>
-          <p class="text-xs text-slate-400">Τελευταία ενημέρωση: <span id="last-updated-text" class="text-slate-200 font-medium">Φόρτωση...</span></p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="login-logs-btn" onclick="openLoginLogsModal()"
-            class="hidden px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <button id="admin-logs-btn" onclick="openLoginLogsModal()"
+            class="hidden px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
             <span>👁️</span> Ιστορικό Εισόδων
           </button>
           <button onclick="sendReportToInstaller()"
             class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
             <span>📩</span> Αναφορά Προβλήματος
           </button>
-          <button onclick="copySummaryForAI()"
-            class="px-3.5 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <button id="copy-ai-btn" onclick="copyReportForAI()"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm">
             <span>🤖</span> Αντιγραφή για AI
           </button>
           <button onclick="logoutUser()"
             class="px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
-            <span>🚪</span> Έξοδος
+            <span>🚪</span> Logout
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Banner Σφάλματος / Διακοπής -->
-    <div id="alert-banner" class="hidden rounded-2xl bg-red-950/80 border border-red-500/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-red-200">
-      <div class="flex items-start gap-3">
-        <span class="text-2xl">🚨</span>
-        <div>
-          <h3 class="font-bold text-red-100" id="alert-banner-title">Εντοπίστηκε πρόβλημα λειτουργίας!</h3>
-          <p class="text-sm text-red-300 mt-0.5" id="alert-banner-msg"></p>
+    <!-- ADMIN-ONLY LOGIN LOGS MODAL -->
+    <div id="login-logs-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span>👁️</span> Στατιστικά & Ιστορικό Εισόδων Χρηστών
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Ορατό αποκλειστικά στον διαχειριστή (stavros84@gmail.com)</p>
+          </div>
+          <button onclick="closeLoginLogsModal()" class="text-slate-400 hover:text-white text-lg px-2 cursor-pointer">✕</button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4">
+          <!-- PER-USER SUMMARY CARDS -->
+          <div id="login-logs-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Φόρτωση στατιστικών...</div>
+          </div>
+
+          <!-- CHRONOLOGICAL LOG TABLE -->
+          <div class="border border-slate-800 rounded-xl overflow-hidden">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-850 text-slate-400 uppercase text-[11px]">
+                <tr>
+                  <th class="px-4 py-2.5">Χρήστης (Email)</th>
+                  <th class="px-4 py-2.5">Ημερομηνία & Ώρα</th>
+                  <th class="px-4 py-2.5">Συσκευή</th>
+                </tr>
+              </thead>
+              <tbody id="login-logs-tbody" class="divide-y divide-slate-800 bg-slate-950/40">
+                <tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">Δεν υπάρχουν καταγραφές ακόμα.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-      <button onclick="sendReportToInstaller()"
-        class="shrink-0 px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-xs font-bold shadow-lg transition cursor-pointer">
-        📩 Αναφορά Προβλήματος
+    </div>
+
+    <!-- TOAST MESSAGE -->
+    <div id="toast-box" class="hidden fixed bottom-5 right-5 z-50 bg-slate-800 border border-slate-700 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl"></div>
+
+    <!-- OUTAGE / FAULT ALERT BANNER -->
+    <div id="outage-banner" class="hidden bg-red-950/85 border border-red-500/60 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <span class="text-2xl">🚨</span>
+        <div>
+          <h3 id="outage-banner-title" class="text-sm font-bold text-red-200">ΠΡΟΣΟΧΗ: Εντοπίστηκε Σφάλμα / Πιθανή Διακοπή (KOUTSOKOSTAS STAVROS)</h3>
+          <p id="outage-banner-desc" class="text-xs text-red-300/90">Και τα 5 ενεργά inverters εμφανίζονται Offline εν ώρα ηλιοφάνειας. Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ.</p>
+        </div>
+      </div>
+      <button onclick="sendReportToInstaller(true)"
+        class="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-md shrink-0">
+        <span>📩</span> Αναφορά Προβλήματος (info@zillion.gr)
       </button>
     </div>
 
-    <!-- 4 Κάρτες Συνολικών KPIs (1 MW) -->
+    <!-- TOP KPI CARDS -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="glass-card rounded-2xl p-5">
-        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Συνολική Ισχύς (Live)</p>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="kpi-total-pac" class="text-3xl font-extrabold text-amber-400">0.00</span>
-          <span class="text-sm font-semibold text-amber-400/80">kW</span>
-        </div>
-        <p class="text-xs text-slate-400 mt-2">Εγκατεστημένη: <span class="text-slate-200 font-medium">1.000 kWp</span></p>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs text-slate-400 font-medium">Συνολική Ισχύς (Live)</p>
+        <p id="kpi-pac" class="text-2xl font-extrabold text-amber-400 mt-1">0.00 kW</p>
+        <p class="text-xs text-slate-500 mt-1">Εγκατεστημένη: 1.000 kWp</p>
       </div>
-
-      <div class="glass-card rounded-2xl p-5">
-        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Σημερινή Παραγωγή</p>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="kpi-total-etoday" class="text-3xl font-extrabold text-emerald-400">0.0</span>
-          <span class="text-sm font-semibold text-emerald-400/80">kWh</span>
-        </div>
-        <p class="text-xs text-emerald-300/90 mt-2">Εκτ. Έσοδα: <span id="kpi-rev-today" class="font-bold">0.00 €</span></p>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs text-slate-400 font-medium">Σημερινή Παραγωγή</p>
+        <p id="kpi-today" class="text-2xl font-extrabold text-emerald-400 mt-1">0.0 kWh</p>
+        <p id="kpi-today-eur" class="text-xs text-emerald-500/80 mt-1">Εκτ. Έσοδα: 0.00 €</p>
       </div>
-
-      <div class="glass-card rounded-2xl p-5">
-        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Μηνιαία Παραγωγή</p>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="kpi-total-emonth" class="text-3xl font-extrabold text-sky-400">0.00</span>
-          <span class="text-sm font-semibold text-sky-400/80">MWh</span>
-        </div>
-        <p class="text-xs text-sky-300/90 mt-2">Εκτ. Έσοδα: <span id="kpi-rev-month" class="font-bold">0.00 €</span></p>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs text-slate-400 font-medium">Μηνιαία Παραγωγή</p>
+        <p id="kpi-month" class="text-2xl font-extrabold text-sky-400 mt-1">0.00 MWh</p>
+        <p id="kpi-month-eur" class="text-xs text-sky-500/80 mt-1">Εκτ. Έσοδα: 0.00 €</p>
       </div>
-
-      <div class="glass-card rounded-2xl p-5">
-        <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Ενεργά Inverters</p>
-        <div class="mt-2 flex items-baseline gap-2">
-          <span id="kpi-online-inv" class="text-3xl font-extrabold text-slate-100">0 / 0</span>
-        </div>
-        <p id="kpi-inv-status-text" class="text-xs text-slate-400 mt-2">Έλεγχος επικοινωνίας...</p>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <p class="text-xs text-slate-400 font-medium">Ενεργά Inverters</p>
+        <p id="kpi-inverters" class="text-2xl font-extrabold text-white mt-1">0 / 10</p>
+        <p class="text-xs text-slate-500 mt-1">Τιμή Αναφοράς: 70 €/MWh</p>
       </div>
     </section>
 
-    <!-- Πλοήγηση Καρτελών (Tabs) -->
-    <div class="flex border-b border-slate-800 gap-2 overflow-x-auto">
+    <!-- NAVIGATION TABS -->
+    <div class="flex gap-2 border-b border-slate-800 pb-3">
       <button onclick="switchTab('parks')" id="tab-parks"
-        class="px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-500 text-amber-400 transition cursor-pointer whitespace-nowrap">
-        Πάρκα &amp; Inverters
+        class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
+        Πάρκα & Inverters
       </button>
-      <button onclick="switchTab('settlements')" id="tab-settlements"
-        class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer whitespace-nowrap">
+      <button onclick="switchTab('finance')" id="tab-finance"
+        class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer">
         Εκκαθαρίσεις Optimus / ΔΑΠΕΕΠ
       </button>
     </div>
 
-    <!-- TAB 1: ΠΑΡΚΑ & INVERTERS -->
+    <!-- TAB 1: PARKS & INVERTERS -->
     <div id="view-parks" class="space-y-6">
 
-      <!-- Κάρτες των 2 Πάρκων -->
-      <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <!-- Πάρκο 1: Solis -->
-        <div class="glass-card rounded-2xl p-5 border-l-4 border-l-amber-500 space-y-4">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">Solis Cloud • 0,070 €/kWh</span>
-              <h2 class="text-lg font-bold text-white mt-1.5">ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (500 kW)</h2>
-            </div>
-            <span id="solis-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">Αναμονή</span>
-          </div>
-          <div class="grid grid-cols-3 gap-3 bg-slate-900/70 p-3.5 rounded-xl border border-slate-800/80">
-            <div>
-              <p class="text-[11px] text-slate-400">Ισχύς (Live)</p>
-              <p id="solis-pac" class="text-lg font-bold text-amber-400 mt-0.5">0.00 kW</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Σήμερα</p>
-              <p id="solis-etoday" class="text-lg font-bold text-emerald-400 mt-0.5">0.0 kWh</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Μήνας</p>
-              <p id="solis-emonth" class="text-lg font-bold text-sky-400 mt-0.5">0.00 MWh</p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
-            <span>Εκτ. Έσοδα Μήνα: <strong id="solis-rev-month" class="text-slate-200">0.00 €</strong></span>
-            <span>Inverters: <strong id="solis-inv-count" class="text-slate-200">0/5</strong></span>
-          </div>
-        </div>
-
-        <!-- Πάρκο 2: Fronius -->
-        <div class="glass-card rounded-2xl p-5 border-l-4 border-l-sky-500 space-y-4">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-sky-400">Fronius Solar.web • 0,06578 €/kWh</span>
-              <h2 class="text-lg font-bold text-white mt-1.5">ΒΑΒΟΥΛΙΔΗΣ ΓΕΩΡΓΙΟΣ (500 kW)</h2>
-            </div>
-            <span id="fronius-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400">Αναμονή API</span>
-          </div>
-          <div class="grid grid-cols-3 gap-3 bg-slate-900/70 p-3.5 rounded-xl border border-slate-800/80">
-            <div>
-              <p class="text-[11px] text-slate-400">Ισχύς (Live)</p>
-              <p id="fronius-pac" class="text-lg font-bold text-amber-400 mt-0.5">0.00 kW</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Σήμερα</p>
-              <p id="fronius-etoday" class="text-lg font-bold text-emerald-400 mt-0.5">0.0 kWh</p>
-            </div>
-            <div>
-              <p class="text-[11px] text-slate-400">Μήνας</p>
-              <p id="fronius-emonth" class="text-lg font-bold text-sky-400 mt-0.5">0.00 MWh</p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between text-xs text-slate-400 pt-1">
-            <span>Εκτ. Έσοδα Μήνα: <strong id="fronius-rev-month" class="text-slate-200">0.00 €</strong></span>
-            <span>Inverters: <strong id="fronius-inv-count" class="text-slate-200">0/5</strong></span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Διαδραστική Διάταξη Πάρκου Solis (Σχεδιάγραμμα + Κουμπί Αεροφωτογραφίας) -->
-      <section class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- PARK 1: KOUTSOKOSTAS STAVROS (SOLIS) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
-              <span>📐</span> Διάταξη Inverters Πάρκου — ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW)
-            </h3>
-            <p class="text-xs text-slate-400 mt-0.5">Επίλεξε Inverter (INV 1 – INV 5) για αναλυτικά στοιχεία ή πάτησε για προβολή αεροφωτογραφίας</p>
-          </div>
-          <div class="flex items-center gap-2 self-start sm:self-auto">
-            <button onclick="toggleParkLayoutView()" id="toggle-park-view-btn"
-              class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
-              <span>🛰️</span> Αεροφωτογραφία Πάρκου
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-          <!-- Αριστερή Πλευρά: Σχεδιάγραμμα Διάταξης (Default) ή Αεροφωτογραφία (Toggle) -->
-          <div class="lg:col-span-2">
-            <!-- 1. ΚΑΘΑΡΟ ΣΧΕΔΙΑΓΡΑΜΜΑ ΔΙΑΤΑΞΗΣ (DEFAULT) -->
-            <div id="park-schematic-view" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div class="flex items-center justify-between text-[11px] text-slate-400 border-b border-slate-800/80 pb-2">
-                <span>Υποσταθμός Μ.Τ. / Συλλέκτης AC (500 kW)</span>
-                <span class="text-amber-400 font-semibold">5 × Solis 100 kW</span>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <button onclick="selectParkInverter(0)" id="schem-inv-0"
-                  class="text-left p-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/60 hover:border-amber-400 transition cursor-pointer space-y-1.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-white">INV 1</span>
-                    <span id="schem-st-0" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
-                  </div>
-                  <p id="schem-kw-0" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
-                  <p id="schem-today-0" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
-                </button>
-
-                <button onclick="selectParkInverter(1)" id="schem-inv-1"
-                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-white">INV 2</span>
-                    <span id="schem-st-1" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
-                  </div>
-                  <p id="schem-kw-1" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
-                  <p id="schem-today-1" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
-                </button>
-
-                <button onclick="selectParkInverter(2)" id="schem-inv-2"
-                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-white">INV 3</span>
-                    <span id="schem-st-2" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
-                  </div>
-                  <p id="schem-kw-2" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
-                  <p id="schem-today-2" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
-                </button>
-
-                <button onclick="selectParkInverter(3)" id="schem-inv-3"
-                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-white">INV 4</span>
-                    <span id="schem-st-3" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
-                  </div>
-                  <p id="schem-kw-3" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
-                  <p id="schem-today-3" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
-                </button>
-
-                <button onclick="selectParkInverter(4)" id="schem-inv-4"
-                  class="text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-white">INV 5</span>
-                    <span id="schem-st-4" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
-                  </div>
-                  <p id="schem-kw-4" class="text-lg font-extrabold text-amber-400">0.00 kW</p>
-                  <p id="schem-today-4" class="text-[11px] text-slate-400">Σήμερα: 0.0 kWh</p>
-                </button>
-              </div>
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-base font-bold text-white">KOUTSOKOSTAS STAVROS — Solis (499,8 kWp)</h2>
+              <span id="solis-status-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">Online (5/5)</span>
             </div>
-
-            <!-- 2. ΑΕΡΟΦΩΤΟΓΡΑΦΙΑ ΠΑΡΚΟΥ (ΕΜΦΑΝΙΖΕΤΑΙ ΜΕ ΤΟ ΚΟΥΜΠΙ) -->
-            <div id="park-photo-view" class="hidden relative rounded-xl overflow-hidden border border-slate-700/80 bg-slate-900 shadow-inner">
-              <img src="Solis-Park.jpg" alt="Κάτοψη Πάρκου Solis 500 kW" class="w-full h-auto block select-none"
-                onerror="this.src='https://placehold.co/900x450/0f172a/f59e0b?text=Solis-Park.jpg'" />
-
-              <button onclick="selectParkInverter(0)" id="pin-inv-0" style="top: 14%; left: 31%;"
-                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 1</span>
-                <span id="pin-kw-0" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-              </button>
-
-              <button onclick="selectParkInverter(1)" id="pin-inv-1" style="top: 26%; left: 33%;"
-                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none z-10">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 2</span>
-                <span id="pin-kw-1" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-              </button>
-
-              <button onclick="selectParkInverter(2)" id="pin-inv-2" style="top: 38%; left: 48%;"
-                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 3</span>
-                <span id="pin-kw-2" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-              </button>
-
-              <button onclick="selectParkInverter(3)" id="pin-inv-3" style="top: 45%; left: 53%;"
-                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 4</span>
-                <span id="pin-kw-3" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-              </button>
-
-              <button onclick="selectParkInverter(4)" id="pin-inv-4" style="top: 52%; left: 49%;"
-                class="inv-pin group absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer focus:outline-none">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-950/90 text-white border-2 border-amber-400 shadow-lg group-hover:scale-110 transition">INV 5</span>
-                <span id="pin-kw-4" class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-500 text-slate-950 shadow">-- kW</span>
-              </button>
+            <p class="text-xs text-slate-400 mt-0.5">Plant ID: 105B60 • ΕΔΡΕΘ: 17587 • 5 × Solis-100K-5G (Ενεργά ZILLION)</p>
+          </div>
+          <div class="flex gap-6 text-right">
+            <div>
+              <span class="text-[11px] text-slate-400 block">Ισχύς Τώρα</span>
+              <strong id="solis-pac" class="text-sm text-amber-400">0.00 kW</strong>
+            </div>
+            <div>
+              <span class="text-[11px] text-slate-400 block">Σήμερα</span>
+              <strong id="solis-today" class="text-sm text-emerald-400">0.0 kWh</strong>
+            </div>
+            <div>
+              <span class="text-[11px] text-slate-400 block">Μήνας</span>
+              <strong id="solis-month" class="text-sm text-sky-400">0.00 MWh</strong>
             </div>
           </div>
-
-          <!-- Κάρτα Λεπτομερειών Επιλεγμένου Inverter -->
-          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span id="selected-inv-title" class="text-sm font-extrabold text-amber-400">INV 1 — Solis 100 kW</span>
-              <span id="selected-inv-status" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300 whitespace-nowrap">--</span>
-            </div>
-            <p class="text-[11px] font-mono text-slate-400">SN: <span id="selected-inv-sn" class="text-slate-200">--</span></p>
-            <div class="grid grid-cols-2 gap-2.5 pt-1">
-              <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/80">
-                <p class="text-[10px] text-slate-400">Ισχύς (AC)</p>
-                <p id="selected-inv-pac" class="text-base font-bold text-amber-400 mt-0.5">0.00 kW</p>
-              </div>
-              <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/80">
-                <p class="text-[10px] text-slate-400">Σημερινή Ενέργεια</p>
-                <p id="selected-inv-etoday" class="text-base font-bold text-emerald-400 mt-0.5">0.0 kWh</p>
-              </div>
-              <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/80">
-                <p class="text-[10px] text-slate-400">Μηνιαία Ενέργεια</p>
-                <p id="selected-inv-emonth" class="text-base font-bold text-sky-400 mt-0.5">0.0 kWh</p>
-              </div>
-              <div class="bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/80">
-                <p class="text-[10px] text-slate-400">Θερμοκρασία</p>
-                <p id="selected-inv-temp" class="text-base font-bold text-slate-200 mt-0.5">0.0 °C</p>
-              </div>
-            </div>
-            <div class="flex gap-1.5 pt-1">
-              <button onclick="selectParkInverter(0)" class="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">INV 1</button>
-              <button onclick="selectParkInverter(1)" class="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">INV 2</button>
-              <button onclick="selectParkInverter(2)" class="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">INV 3</button>
-              <button onclick="selectParkInverter(3)" class="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">INV 4</button>
-              <button onclick="selectParkInverter(4)" class="flex-1 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 cursor-pointer">INV 5</button>
-            </div>
-            <button onclick="sendReportToInstaller(selectedInvIdx)"
-              class="w-full py-2 px-3 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
-              <span>📩</span> Αναφορά Προβλήματος για αυτό το Inverter
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Ιστορικό Παραγωγής (Μέρες / Μήνες / Έτη) — Solis Cloud -->
-      <section class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="text-base font-bold text-white">📊 Ιστορικό Παραγωγής — ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW)</h3>
-            <p class="text-xs text-slate-400">Αυτόματος συγχρονισμός από Solis Cloud (Ημέρες, Μήνες &amp; Έτη)</p>
-          </div>
-          <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800 self-start">
-            <button onclick="setHistoryPeriod('daily')" id="hist-btn-daily"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
-              Ημέρες (Τρέχων Μήνας)
-            </button>
-            <button onclick="setHistoryPeriod('monthly')" id="hist-btn-monthly"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
-              Μήνες (Έτος)
-            </button>
-            <button onclick="setHistoryPeriod('yearly')" id="hist-btn-yearly"
-              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
-              Έτη (Συνολικά)
-            </button>
-          </div>
         </div>
 
-        <div class="h-64 w-full">
-          <canvas id="historyChart"></canvas>
-        </div>
-
-        <div id="history-summary-bar" class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80 text-xs">
-          <div class="bg-slate-900/60 rounded-xl p-3">
-            <span class="text-slate-400 block">Σύνολο Περιόδου</span>
-            <strong id="hist-total-kwh" class="text-sm text-emerald-400 font-bold mt-0.5 block">0 kWh</strong>
-          </div>
-          <div class="bg-slate-900/60 rounded-xl p-3">
-            <span class="text-slate-400 block">Μέσος Όρος / Διάστημα</span>
-            <strong id="hist-avg-kwh" class="text-sm text-sky-400 font-bold mt-0.5 block">0 kWh</strong>
-          </div>
-          <div class="bg-slate-900/60 rounded-xl p-3 col-span-2 sm:col-span-1">
-            <span class="text-slate-400 block">Εκτ. Αξία (0,070 €/kWh)</span>
-            <strong id="hist-total-eur" class="text-sm text-amber-400 font-bold mt-0.5 block">0.00 €</strong>
-          </div>
-        </div>
-      </section>
-
-      <!-- Αναλυτικός Πίνακας Inverters -->
-      <section class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base font-bold text-white">Απόδοση ανά Inverter (Live &amp; Έλεγχος Αποκλίσεων)</h3>
-          <span class="text-xs text-slate-400">Όριο απόκλισης: &gt;10%</span>
-        </div>
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-                <th class="py-3 px-3">Πάρκο</th>
-                <th class="py-3 px-3">Inverter / SN</th>
-                <th class="py-3 px-3">Κατάσταση</th>
-                <th class="py-3 px-3 text-right">Ισχύς (kW)</th>
-                <th class="py-3 px-3 text-right">Σήμερα (kWh)</th>
-                <th class="py-3 px-3 text-right">Μήνας (kWh)</th>
-                <th class="py-3 px-3 text-right">Θερμ.</th>
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-850 text-slate-400 text-xs uppercase">
+              <tr>
+                <th class="px-5 py-3">Inverter & Ζώνη</th>
+                <th class="px-5 py-3">Κατάσταση</th>
+                <th class="px-5 py-3">Ισχύς (kW)</th>
+                <th class="px-5 py-3">Σήμερα (kWh)</th>
+                <th class="px-5 py-3">Απόκλιση Μ.Ο.</th>
+                <th class="px-5 py-3">Μήνας (MWh)</th>
+                <th class="px-5 py-3">Θερμ.</th>
               </tr>
             </thead>
-            <tbody id="inverters-tbody" class="divide-y divide-slate-800/60 text-sm">
-              <tr>
-                <td colspan="7" class="py-6 text-center text-slate-400">Φόρτωση δεδομένων inverters...</td>
-              </tr>
+            <tbody id="solis-inverters-body" class="divide-y divide-slate-800">
+              <tr><td colspan="7" class="px-5 py-6 text-center text-slate-500">Αναμονή δεδομένων από Firebase...</td></tr>
             </tbody>
           </table>
         </div>
-      </section>
 
-    </div>
+        <!-- INTERACTIVE SITE MAP & STRINGS DIAGRAM -->
+        <div class="p-5 border-t border-slate-800 bg-slate-950/50">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-white">🗺️ Διαδραστική Κάτοψη Πάρκου & Ζώνες Inverters</h3>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Πάτα σε τραπέζι ή Inverter</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">Αντιστοίχιση 29 τραπεζιών Φ/Β ανά Serial Number & φυσική θέση inverters στον χώρο</p>
+            </div>
 
-    <!-- TAB 2: ΕΚΚΑΘΑΡΙΣΕΙΣ OPTIMUS / ΔΑΠΕΕΠ -->
-    <div id="view-settlements" class="hidden space-y-6">
-      <section class="glass-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 class="text-base font-bold text-white">Εκκαθαριστικά Optimus Energy &amp; ΔΑΠΕΕΠ</h3>
-            <p class="text-xs text-slate-400">Αυτόματη καταγραφή από τα εβδομαδιαία &amp; μηνιαία PDF εκκαθαριστικά</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button onclick="setSiteMapMode('cad')" id="btn-map-cad" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
+                  Χρώματα Ζωνών (CAD)
+                </button>
+                <button onclick="setSiteMapMode('health')" id="btn-map-health" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                  Live Απόδοση
+                </button>
+              </div>
+              <button onclick="togglePhotoReal()" id="btn-photo-real" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer flex items-center gap-1.5">
+                <span>🛰️</span> Photo Real
+              </button>
+              <button onclick="toggleAlignPanel()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition cursor-pointer" title="Μικρο-ρύθμιση θέσης">
+                🎯
+              </button>
+            </div>
+          </div>
+
+          <!-- OPTIONAL FINE-TUNE ALIGNMENT BAR -->
+          <div id="map-align-bar" class="hidden mb-3 bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center gap-4 text-xs text-slate-300">
+            <span class="font-semibold text-amber-400">Μικρο-ευθυγράμμιση Overlay:</span>
+            <label class="flex items-center gap-1.5">X: <input type="range" id="align-x" min="-40" max="40" value="0" oninput="updateMapAlign()" class="w-20 accent-amber-500"></label>
+            <label class="flex items-center gap-1.5">Y: <input type="range" id="align-y" min="-40" max="40" value="0" oninput="updateMapAlign()" class="w-20 accent-amber-500"></label>
+            <label class="flex items-center gap-1.5">Πλάτος: <input type="range" id="align-sx" min="92" max="108" value="100" oninput="updateMapAlign()" class="w-20 accent-amber-500"></label>
+            <label class="flex items-center gap-1.5">Ύψος: <input type="range" id="align-sy" min="92" max="108" value="100" oninput="updateMapAlign()" class="w-20 accent-amber-500"></label>
+            <button onclick="resetMapAlign()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] cursor-pointer">Επαναφορά</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            <!-- SVG INTERACTIVE SITE MAP (2/3 width) -->
+            <div id="site-map-container" class="lg:col-span-2 relative aspect-[4/3] w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-inner">
+              <img id="drone-bg-img" src="Solis-Park.jpg" alt="Drone Κάτοψη" class="hidden absolute inset-0 w-full h-full object-fill opacity-85 select-none pointer-events-none" />
+              <svg id="park-svg-map" viewBox="0 0 1000 750" preserveAspectRatio="none" class="absolute inset-0 w-full h-full block">
+                <defs>
+                  <pattern id="gridPattern" width="40" height="40" patternUnits="userSpaceOnUse">
+                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148,163,184,0.06)" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect id="svg-bg-grid" width="1000" height="750" fill="url(#gridPattern)" />
+
+                <g id="svg-master-transform" transform="translate(0, 0) scale(1)">
+                  <!-- Perimeter Fence & Central Road -->
+                  <rect x="42" y="218" width="918" height="422" rx="8" fill="none" stroke="rgba(34,197,94,0.35)" stroke-width="1.8" stroke-dasharray="6 4" />
+                  <rect x="498" y="180" width="24" height="445" rx="4" fill="rgba(148,163,184,0.08)" />
+                  <text x="510" y="665" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" font-family="sans-serif">Νότιος Δρόμος • Γ–Δ = 135.00m</text>
+
+                  <!-- Base Cable Trenches -->
+                  <path d="M 488 190 L 488 618 L 572 608" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5" stroke-linecap="round" />
+                  <path d="M 532 248 L 532 608" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5" stroke-linecap="round" />
+                  <path d="M 615 628 L 652 652 L 905 656" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+
+                  <!-- LIVE ANIMATED ENERGY FLOW LINES -->
+                  <path id="flow-west-line" d="M 488 190 L 488 618 L 572 608" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" class="energy-flow-active" />
+                  <path id="flow-east-line" d="M 532 248 L 532 608" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" class="energy-flow-active" />
+                  <path id="flow-grid-line" d="M 615 628 L 652 652 L 905 656" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="energy-flow-active" />
+
+                  <!-- Substation (Υ/Σ - White Building on Drone Photo) -->
+                  <g transform="translate(556, 588)">
+                    <rect width="76" height="42" rx="6" fill="#0f172a" stroke="#e2e8f0" stroke-width="2" />
+                    <text x="38" y="15" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="bold" letter-spacing="0.5">Υ/Σ ΣΥΝΟΛΟ</text>
+                    <text id="svg-substation-kw" x="38" y="33" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="monospace">0.0 kW</text>
+                  </g>
+
+                  <!-- ΔΕΔΔΗΕ / ΔΕΗ GRID CONNECTION PYLON (Bottom-Right Poles) -->
+                  <g transform="translate(902, 634)">
+                    <g id="deddie-tower-group" class="grid-tower-active">
+                      <rect x="0" y="0" width="84" height="54" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.8" />
+                      <line x1="20" y1="10" x2="20" y2="44" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" />
+                      <line x1="11" y1="16" x2="29" y2="16" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
+                      <line x1="14" y1="24" x2="26" y2="24" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" />
+                      <line x1="20" y1="16" x2="14" y2="24" stroke="#34d399" stroke-width="1.2" />
+                      <line x1="20" y1="16" x2="26" y2="24" stroke="#34d399" stroke-width="1.2" />
+                      <text x="55" y="21" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-weight="bold">ΔΕΔΔΗΕ</text>
+                      <text id="svg-grid-export-kw" x="55" y="38" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="800" font-family="monospace">0.0 kW</text>
+                    </g>
+                  </g>
+
+                  <!-- Dynamic Panel Tables Group -->
+                  <g id="svg-tables-layer"></g>
+
+                  <!-- Dynamic Inverter Physical Markers Group -->
+                  <g id="svg-inverters-layer"></g>
+
+                  <!-- Floating Real-Time Callout Badge on Selected Zone -->
+                  <g id="svg-live-callout" transform="translate(260, 75)"></g>
+                </g>
+              </svg>
+            </div>
+
+            <!-- SELECTED INVERTER INSPECTOR CARD (1/3 width) -->
+            <div id="inverter-inspector-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                <div class="flex items-center gap-2">
+                  <span id="insp-color-dot" class="w-3.5 h-3.5 rounded-full bg-yellow-400"></span>
+                  <h4 id="insp-title" class="text-sm font-bold text-white">Inverter #3 (SN ...007)</h4>
+                </div>
+                <span id="insp-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">--</span>
+              </div>
+
+              <!-- HIGHLIGHTED REAL-TIME POWER BOX -->
+              <div class="bg-gradient-to-r from-amber-500/15 via-slate-850 to-emerald-500/10 border border-amber-500/30 rounded-xl p-3 flex items-center justify-between">
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-amber-300/90 font-semibold block">⚡ Στιγμιαία Ισχύς Τώρα</span>
+                  <div class="flex items-baseline gap-2 mt-0.5">
+                    <strong id="insp-live-kw" class="text-2xl font-extrabold text-amber-400 font-mono">0.00 kW</strong>
+                    <span id="insp-load-pct" class="text-xs text-slate-400 font-medium">(0% φορτίο)</span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] text-slate-400 block">Θερμοκρασία</span>
+                  <strong id="insp-temp" class="text-xs text-slate-200 font-mono">-- °C</strong>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-850 p-2.5 rounded-xl">
+                  <span class="text-slate-400 block text-[10px]">Serial Number</span>
+                  <strong id="insp-sn" class="text-slate-200 font-mono text-[11px]">118212232100007</strong>
+                </div>
+                <div class="bg-slate-850 p-2.5 rounded-xl">
+                  <span class="text-slate-400 block text-[10px]">Θέση στον Χώρο</span>
+                  <strong id="insp-loc" class="text-amber-300 text-[11px]">2η σειρά Αριστερά</strong>
+                </div>
+                <div class="bg-slate-850 p-2.5 rounded-xl">
+                  <span class="text-slate-400 block text-[10px]">Σημερινή Παραγωγή</span>
+                  <strong id="insp-today" class="text-emerald-400 text-xs">-- kWh</strong>
+                </div>
+                <div class="bg-slate-850 p-2.5 rounded-xl">
+                  <span class="text-slate-400 block text-[10px]">Απόκλιση vs Μ.Ο.</span>
+                  <strong id="insp-diff" class="text-white text-xs">--</strong>
+                </div>
+              </div>
+
+              <div class="bg-slate-850/80 border border-slate-800 p-3 rounded-xl">
+                <p class="text-[11px] font-semibold text-slate-300 mb-1">📋 Συνδεδεμένα Τραπέζια & Strings:</p>
+                <p id="insp-tables-desc" class="text-xs text-slate-400 leading-relaxed">--</p>
+              </div>
+
+              <div>
+                <p class="text-[10px] text-slate-500 uppercase font-semibold mb-1.5">Γρήγορη Επιλογή Inverter:</p>
+                <div id="insp-quick-pills" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <button onclick="sendReportToInstaller()"
+                class="w-full py-2 rounded-xl bg-slate-850 hover:bg-slate-800 text-amber-300 border border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <span>📩</span> Αναφορά Προβλήματος (info@zillion.gr)
+              </button>
+            </div>
           </div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-                <th class="py-3 px-3">Περίοδος</th>
-                <th class="py-3 px-3">Τύπος</th>
-                <th class="py-3 px-3">Πάρκο</th>
-                <th class="py-3 px-3 text-right">Ενέργεια (MWh)</th>
-                <th class="py-3 px-3 text-right">Μέση Τιμή</th>
-                <th class="py-3 px-3 text-right">Καθαρό Ποσό</th>
-                <th class="py-3 px-3 text-right">Προμήθεια</th>
-                <th class="py-3 px-3 text-right">Πληρωτέο</th>
-              </tr>
-            </thead>
-            <tbody id="settlements-tbody" class="divide-y divide-slate-800/60 text-sm">
-              <tr>
-                <td colspan="8" class="py-6 text-center text-slate-400">Δεν βρέθηκαν καταχωρημένα εκκαθαριστικά ακόμα.</td>
-              </tr>
-            </tbody>
-          </table>
+
+        <!-- SOLIS PRODUCTION HISTORY CHART (DAILY / MONTHLY / YEARLY) -->
+        <div class="p-5 border-t border-slate-800 bg-slate-900/60">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">Ιστορικό Παραγωγής SolisCloud</h3>
+              <p id="solis-chart-subtitle" class="text-xs text-slate-400">Ημερήσια παραγωγή τρέχοντος μήνα (kWh)</p>
+            </div>
+            <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button onclick="setSolisChartMode('daily')" id="btn-solis-daily"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
+                Ημέρα
+              </button>
+              <button onclick="setSolisChartMode('monthly')" id="btn-solis-monthly"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Μήνας
+              </button>
+              <button onclick="setSolisChartMode('yearly')" id="btn-solis-yearly"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Έτος
+              </button>
+            </div>
+          </div>
+          <div class="h-64 w-full">
+            <canvas id="solisHistoryChart"></canvas>
+          </div>
+          <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap justify-between gap-2 text-xs text-slate-400">
+            <span>Σύνολο περιόδου: <strong id="solis-chart-sum" class="text-white">0 kWh</strong></span>
+            <span>Μέσος όρος: <strong id="solis-chart-avg" class="text-amber-400">0 kWh</strong></span>
+            <span>Εκτ. Έσοδα περιόδου: <strong id="solis-chart-eur" class="text-emerald-400">0,00 €</strong></span>
+          </div>
         </div>
-      </section>
-    </div>
+      </div>
 
-  </div>
-
-  <!-- MODAL ΙΣΤΟΡΙΚΟΥ ΕΙΣΟΔΩΝ (ΜΟΝΟ ΓΙΑ ADMIN) -->
-  <div id="login-logs-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card w-full max-w-2xl rounded-2xl p-6 border border-slate-700 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <!-- PARK 2: VAVOULIDIS GEORGIOS (FRONIUS TAURO - PHASE 2) -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 opacity-90">
         <div>
-          <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <span>👁️</span> Στατιστικά &amp; Ιστορικό Εισόδων Χρηστών
-          </h3>
-          <p class="text-xs text-slate-400 mt-0.5">Καταγραφή συνδέσεων διαχειριστή &amp; συνεργατών</p>
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-base font-bold text-white">VAVOULIDIS GEORGIOS — Fronius Tauro (500 kWp)</h2>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-medium">Φάση 2 — Αναμονή Ethernet</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">5 × Fronius Tauro ECO 100-3-P • Τοπικό Solar API ενεργό (192.168.0.20x). Θα συνδεθεί αυτόματα μόλις μπει το καλώδιο δικτύου.</p>
         </div>
-        <button onclick="closeLoginLogsModal()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">✕</button>
-      </div>
-
-      <div id="login-logs-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Φόρτωση στατιστικών...</div>
-      </div>
-
-      <div class="overflow-y-auto flex-1 border border-slate-800 rounded-xl">
-        <table class="w-full text-left border-collapse">
-          <thead class="sticky top-0 bg-slate-900">
-            <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-              <th class="py-2.5 px-3">Χρήστης (Email)</th>
-              <th class="py-2.5 px-3">Ημερομηνία &amp; Ώρα</th>
-              <th class="py-2.5 px-3">Συσκευή</th>
-            </tr>
-          </thead>
-          <tbody id="login-logs-tbody" class="divide-y divide-slate-800/60 text-xs">
-            <tr><td colspan="3" class="py-4 text-center text-slate-400">Φόρτωση...</td></tr>
-          </tbody>
-        </table>
+        <div class="text-xs text-slate-500 font-medium">Προγραμματισμένη Ένταξη</div>
       </div>
     </div>
+
+    <!-- TAB 2: FINANCE & SETTLEMENTS (OPTIMUS & DAPEEP) -->
+    <div id="view-finance" class="hidden space-y-6">
+
+      <!-- FINANCIAL KPI SUMMARY -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs text-slate-400 font-medium">Καθαρά Εισπραχθέντα (Σύνολο)</p>
+          <p id="fin-total-paid" class="text-2xl font-extrabold text-emerald-400 mt-1">0,00 €</p>
+          <p class="text-xs text-slate-500 mt-1">Optimus + ΔΑΠΕΕΠ</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs text-slate-400 font-medium">Εκκαθαρισμένη Ενέργεια</p>
+          <p id="fin-total-mwh" class="text-2xl font-extrabold text-sky-400 mt-1">0,000 MWh</p>
+          <p class="text-xs text-slate-500 mt-1">Από μηνιαίες εκκαθαρίσεις</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs text-slate-400 font-medium">Μέση Τιμή Εκκαθάρισης</p>
+          <p id="fin-avg-price" class="text-2xl font-extrabold text-amber-400 mt-1">0,00 €/MWh</p>
+          <p class="text-xs text-slate-500 mt-1">Σταθμισμένη τιμή αγοράς</p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <p class="text-xs text-slate-400 font-medium">Συνολικές Προμήθειες ΦΟΣΕ</p>
+          <p id="fin-total-fees" class="text-2xl font-extrabold text-rose-400 mt-1">0,00 €</p>
+          <p class="text-xs text-slate-500 mt-1">Κρατήσεις εκπροσώπησης</p>
+        </div>
+      </section>
+
+      <!-- COMPARATIVE CHART & PDF UPLOAD -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">Συγκριτική Εξέλιξη Εσόδων & Παραγωγής</h3>
+              <p class="text-xs text-slate-400">Μηνιαία καθαρά ποσά (€) έναντι MWh</p>
+            </div>
+          </div>
+          <div class="h-64">
+            <canvas id="financeChart"></canvas>
+          </div>
+        </div>
+
+        <!-- SMART PDF PARSER CARD -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span>📄</span> Αυτόματη Ανάγνωση PDF
+            </h3>
+            <p class="text-xs text-slate-400 mt-1">
+              Ανέβασε ενημερωτικό σημείωμα <strong>Optimus Energy</strong> (Εβδομαδιαίο ή Μηνιαίο) ή <strong>ΔΑΠΕΕΠ</strong> για αυτόματη εξαγωγή ποσών & MWh.
+            </p>
+            <label class="mt-4 flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-amber-500 rounded-xl p-5 cursor-pointer transition bg-slate-950/60">
+              <span class="text-2xl mb-1">📥</span>
+              <span class="text-xs font-semibold text-slate-300">Επιλογή PDF Εκκαθάρισης</span>
+              <span class="text-[11px] text-slate-500 mt-0.5">Εξαγωγή κειμένου στον browser</span>
+              <input type="file" id="pdf-upload-input" accept="application/pdf" class="hidden" />
+            </label>
+          </div>
+
+          <div id="pdf-preview-box" class="hidden mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex justify-between">
+              <span class="text-slate-400">Τύπος:</span>
+              <strong id="parsed-type" class="text-amber-400">-</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Περίοδος:</span>
+              <strong id="parsed-period" class="text-white">-</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Ενέργεια:</span>
+              <strong id="parsed-mwh" class="text-sky-400">-</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Πληρωτέο:</span>
+              <strong id="parsed-amount" class="text-emerald-400">-</strong>
+            </div>
+            <button id="save-parsed-btn" onclick="saveParsedSettlement()"
+              class="w-full mt-2 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer">
+              Αποθήκευση στη Βάση
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONTHLY GROUPED ACCORDION LEDGER -->
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Ιστορικό Εκκαθαρίσεων ανά Μήνα</h3>
+            <p class="text-xs text-slate-400">Πάτα πάνω σε οποιονδήποτε μήνα για να δεις αναλυτικά τις εβδομαδιαίες & μηνιαίες καταβολές</p>
+          </div>
+          <span id="settlements-count" class="text-xs text-slate-400">0 εγγραφές</span>
+        </div>
+        <div id="settlements-accordion-container" class="space-y-3">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">
+            Δεν έχουν καταχωρηθεί εκκαθαρίσεις ακόμα. Ανέβασε ένα PDF ή ενεργοποίησε τον αυτόματο συγχρονισμό Gmail.
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
-  <!-- Toast Ειδοποίηση -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-sm font-medium shadow-2xl"></div>
-
-  <!-- FIREBASE SDKs & LOGIC -->
+  <!-- FIREBASE & APPLICATION LOGIC -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, collection, onSnapshot, query, orderBy, limit, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, doc, collection, onSnapshot, addDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBI65-oTr2pbSEJr5mL95hQv4D2KAWmWw8",
@@ -601,435 +640,847 @@
     const db = getFirestore(app);
 
     const ADMIN_EMAIL = "stavros84@gmail.com";
+    let latestSolisData = null;
+    let allSettlements = [];
+    let loginLogsList = [];
+    let pendingParsedRecord = null;
+    let financeChartInstance = null;
+    let solisHistoryChartInstance = null;
+    let solisChartMode = "daily";
+    let siteMapMode = "cad";
+    let photoRealEnabled = false;
+    let selectedInverterSuffix = "007";
+    const openMonths = new Set();
 
-    let solisData = null;
-    let froniusData = null;
-    let settlementsList = [];
-    let currentHistoryPeriod = 'daily';
-    let historyChartInstance = null;
-    let isPhotoViewOpen = false;
-    window.selectedInvIdx = 0;
+    // --- ΑΚΡΙΒΗΣ ΧΑΡΤΟΓΡΑΦΗΣΗ ΤΩΝ 5 INVERTERS & 29 ΤΡΑΠΕΖΙΩΝ ΑΠΟ ΤΟ ΣΧΕΔΙΑΓΡΑΜΜΑ ---
+    const INVERTER_ZONES = {
+      "007": {
+        suffix: "007",
+        shortName: "Solis-3",
+        fullSn: "118212232100007",
+        label: "Solis-3",
+        zoneName: "Βόρεια Ζώνη • INV3",
+        location: "2η σειρά Αριστερά (διάδρομος)",
+        cadColor: "#eab308",
+        cadFill: "rgba(234, 179, 8, 0.45)",
+        cadStroke: "#facc15",
+        marker: { x: 465, y: 292 },
+        tablesDesc: "Μονό βόρειο τραπέζι (πάνω αριστερά), ολόκληρη η 1η σειρά (Δυτικά & Ανατολικά) και το δεξί μισό της 2ης δυτικής σειράς."
+      },
+      "004": {
+        suffix: "004",
+        shortName: "Solis-2",
+        fullSn: "110212218310004",
+        label: "Solis-2",
+        zoneName: "Κεντρο-Δυτική Ζώνη • INV2",
+        location: "4η σειρά Αριστερά (διάδρομος)",
+        cadColor: "#ef4444",
+        cadFill: "rgba(239, 68, 68, 0.45)",
+        cadStroke: "#f87171",
+        marker: { x: 465, y: 416 },
+        tablesDesc: "Αριστερό/κεντρικό τμήμα 2ης δυτικής σειράς, ολόκληρη η 3η και 4η δυτική σειρά, καθώς και το δεξί άκρο της 5ης δυτικής σειράς."
+      },
+      "015": {
+        suffix: "015",
+        shortName: "Solis-1",
+        fullSn: "110212214280015",
+        label: "Solis-1",
+        zoneName: "Νοτιο-Δυτική Ζώνη • INV1",
+        location: "6η σειρά Αριστερά (διάδρομος)",
+        cadColor: "#06b6d4",
+        cadFill: "rgba(6, 182, 212, 0.45)",
+        cadStroke: "#22d3ee",
+        marker: { x: 465, y: 540 },
+        tablesDesc: "Κύριο τμήμα 5ης δυτικής σειράς και ολόκληρη η 6η & 7η νοτιο-δυτική σειρά πάνελ."
+      },
+      "011": {
+        suffix: "011",
+        shortName: "Solis-4",
+        fullSn: "110212219040011",
+        label: "Solis-4",
+        zoneName: "Βορειο-Ανατολική Ζώνη • INV4",
+        location: "3η σειρά Δεξιά (διάδρομος)",
+        cadColor: "#d946ef",
+        cadFill: "rgba(217, 70, 239, 0.45)",
+        cadStroke: "#e879f9",
+        marker: { x: 555, y: 354 },
+        tablesDesc: "Ολόκληρη η 2η και 3η ανατολική σειρά και το δεξί/κεντρικό τμήμα της 4ης ανατολικής σειράς."
+      },
+      "016": {
+        suffix: "016",
+        shortName: "Solis-5",
+        fullSn: "110212219040016",
+        label: "Solis-5",
+        zoneName: "Νοτιο-Ανατολική Ζώνη • INV5",
+        location: "6η σειρά Δεξιά (διάδρομος)",
+        cadColor: "#3b82f6",
+        cadFill: "rgba(59, 130, 246, 0.48)",
+        cadStroke: "#60a5fa",
+        marker: { x: 555, y: 540 },
+        tablesDesc: "Αριστερό άκρο 4ης ανατολικής σειράς και ολόκληρη η 5η, 6η & 7η νοτιο-ανατολική σειρά (δίπλα στον Υ/Σ)."
+      }
+    };
+
+    // ΟΛΑ ΤΑ 29 ΤΡΑΠΕΖΙΑ ΚΟΥΜΠΩΜΕΝΑ ΑΚΡΙΒΩΣ ΠΑΝΩ ΣΤΗΝ ΙΣΙΩΜΕΝΗ ΑΕΡΟΦΩΤΟΓΡΑΦΙΑ DRONE
+    const PARK_TABLES = [
+      // Βόρειο μονό τραπέζι (y = 179)
+      { id: "T0", name: "Βόρειο Τραπέζι (Πάνω)", inv: "007", x: 282, y: 179, w: 214, h: 25, rot: 0 },
+      // 1η Σειρά (y = 238)
+      { id: "T1L1", name: "Σειρά 1 • Δυτικά Α", inv: "007", x: 54, y: 239, w: 221, h: 25, rot: 0 },
+      { id: "T1L2", name: "Σειρά 1 • Δυτικά Β", inv: "007", x: 282, y: 239, w: 214, h: 25, rot: 0 },
+      { id: "T1R1", name: "Σειρά 1 • Ανατολικά Α", inv: "007", x: 526, y: 238, w: 212, h: 25, rot: 0 },
+      { id: "T1R2", name: "Σειρά 1 • Ανατολικά Β", inv: "007", x: 744, y: 237, w: 205, h: 25, rot: 0 },
+      // 2η Σειρά (y = 300)
+      { id: "T2L1", name: "Σειρά 2 • Δυτικά Α", inv: "004", x: 54, y: 301, w: 221, h: 25, rot: 0 },
+      { id: "T2L2A", name: "Σειρά 2 • Δυτικά Κέντρο", inv: "004", x: 282, y: 300, w: 74, h: 25, rot: 0 },
+      { id: "T2L2B", name: "Σειρά 2 • Δυτικά Διάδρομος", inv: "007", x: 358, y: 300, w: 138, h: 25, rot: 0 },
+      { id: "T2R1", name: "Σειρά 2 • Ανατολικά Α", inv: "011", x: 526, y: 299, w: 212, h: 25, rot: 0 },
+      { id: "T2R2", name: "Σειρά 2 • Ανατολικά Β", inv: "011", x: 744, y: 299, w: 205, h: 25, rot: 0 },
+      // 3η Σειρά (y = 362)
+      { id: "T3L1", name: "Σειρά 3 • Δυτικά Α", inv: "004", x: 55, y: 363, w: 221, h: 25, rot: 0 },
+      { id: "T3L2", name: "Σειρά 3 • Δυτικά Β", inv: "004", x: 283, y: 362, w: 214, h: 25, rot: 0 },
+      { id: "T3R1", name: "Σειρά 3 • Ανατολικά Α", inv: "011", x: 526, y: 361, w: 212, h: 25, rot: 0 },
+      { id: "T3R2", name: "Σειρά 3 • Ανατολικά Β", inv: "011", x: 744, y: 360, w: 205, h: 25, rot: 0 },
+      // 4η Σειρά (y = 421)
+      { id: "T4L1", name: "Σειρά 4 • Δυτικά Α", inv: "004", x: 56, y: 422, w: 221, h: 25, rot: 0 },
+      { id: "T4L2", name: "Σειρά 4 • Δυτικά Β", inv: "004", x: 284, y: 421, w: 214, h: 25, rot: 0 },
+      { id: "T4R1A", name: "Σειρά 4 • Ανατολικά Διάδρομος", inv: "016", x: 526, y: 420, w: 72, h: 25, rot: 0 },
+      { id: "T4R1B", name: "Σειρά 4 • Ανατολικά Κέντρο", inv: "011", x: 600, y: 420, w: 138, h: 25, rot: 0 },
+      { id: "T4R2", name: "Σειρά 4 • Ανατολικά Β", inv: "011", x: 744, y: 419, w: 205, h: 25, rot: 0 },
+      // 5η Σειρά (y = 480)
+      { id: "T5L1", name: "Σειρά 5 • Δυτικά Α", inv: "015", x: 57, y: 481, w: 221, h: 25, rot: 0 },
+      { id: "T5L2A", name: "Σειρά 5 • Δυτικά Κέντρο", inv: "015", x: 284, y: 480, w: 140, h: 25, rot: 0 },
+      { id: "T5L2B", name: "Σειρά 5 • Δυτικά Διάδρομος", inv: "004", x: 426, y: 480, w: 72, h: 25, rot: 0 },
+      { id: "T5R1", name: "Σειρά 5 • Ανατολικά Α", inv: "016", x: 526, y: 479, w: 212, h: 25, rot: 0 },
+      { id: "T5R2", name: "Σειρά 5 • Ανατολικά Β", inv: "016", x: 744, y: 478, w: 205, h: 25, rot: 0 },
+      // 6η Σειρά (y = 539)
+      { id: "T6L1", name: "Σειρά 6 • Δυτικά Α", inv: "015", x: 57, y: 540, w: 221, h: 25, rot: 0 },
+      { id: "T6L2", name: "Σειρά 6 • Δυτικά Β", inv: "015", x: 284, y: 539, w: 214, h: 25, rot: 0 },
+      { id: "T6R1", name: "Σειρά 6 • Ανατολικά Α", inv: "016", x: 526, y: 538, w: 212, h: 25, rot: 0 },
+      { id: "T6R2", name: "Σειρά 6 • Ανατολικά Β", inv: "016", x: 744, y: 537, w: 205, h: 25, rot: 0 },
+      // 7η Σειρά (y = 597)
+      { id: "T7L1", name: "Σειρά 7 • Νότια Δυτικά Α", inv: "015", x: 58, y: 598, w: 221, h: 25, rot: 0 },
+      { id: "T7L2", name: "Σειρά 7 • Νότια Δυτικά Β", inv: "015", x: 285, y: 597, w: 214, h: 25, rot: 0 },
+      { id: "T7R1", name: "Σειρά 7 • Μικρό δίπλα Υ/Σ", inv: "016", x: 662, y: 596, w: 76, h: 25, rot: 0 },
+      { id: "T7R2", name: "Σειρά 7 • Νότια Ανατολικά Β", inv: "016", x: 744, y: 596, w: 205, h: 25, rot: 0 }
+    ];
 
     function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.remove("hidden");
-      setTimeout(() => t.classList.add("hidden"), 3200);
+      const box = document.getElementById("toast-box");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 3500);
     }
 
-    function getWelcomeGreeting(email) {
-      const e = (email || "").toLowerCase().trim();
-      if (e.startsWith("stavros84")) return "👋 Καλώς ήρθες, Σταύρο!";
-      if (e.startsWith("georbabo")) return "👋 Καλώς ήρθες, Γιώργο!";
-      if (e.includes("installer") || e.includes("zillion") || e.includes("vasil")) return "👋 Καλώς ήρθες, Βασίλη!";
-      if (e.startsWith("harikouts") || e.startsWith("harikots")) return "👋 Καλώς ήρθες, Χάρη!";
-      if (e.startsWith("gabrilos1")) return "👋 Καλώς ήρθες, Γαβριήλ!";
-      return "👋 Καλώς ήρθες!";
+    // --- AUTH STATE ---
+    const isPreviewEnv = window.location.protocol === "blob:"
+      || window.location.hostname.includes("googleusercontent")
+      || window.location.hostname.includes("scf.usercontent")
+      || window.location.hostname === "localhost"
+      || window.location.hostname === "";
+
+    if (isPreviewEnv) {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("dashboard-screen").classList.remove("hidden");
+      document.getElementById("admin-logs-btn").classList.remove("hidden");
+      const wb = document.getElementById("welcome-user-badge");
+      if (wb) { wb.textContent = "👋 Καλώς ήρθες, Σταύρο!"; wb.classList.remove("hidden"); }
+      document.getElementById("last-updated-text").textContent = "Preview Mode • Κάτοψη & Inverters";
+      loginLogsList = [
+        { email: "info@zillion.gr", timestamp: new Date(Date.now() - 1800000).toISOString(), device: "Κινητό (iPhone)" },
+        { email: "vavoulidis@example.gr", timestamp: new Date(Date.now() - 14400000).toISOString(), device: "Κινητό (Android)" },
+        { email: "stavros84@gmail.com", timestamp: new Date().toISOString(), device: "Υπολογιστής (Mac)" }
+      ];
+      renderLoginLogsUI();
+      latestSolisData = {
+        online_inverters: 5,
+        total_inverters: 5,
+        total_pac_kw: 315.67,
+        total_etoday_kwh: 1834.7,
+        total_emonth_kwh: 10700,
+        inverters: [
+          { sn: "110212219040016", name: "ZILLION - KOUTSOKOSTAS STAVROS", online: true, pac_kw: 62.66, etoday_kwh: 358.0, emonth_kwh: 2100, temp_c: 35.8 },
+          { sn: "110212219040011", name: "ZILLION - KOUTSOKOSTAS STAVROS", online: true, pac_kw: 62.68, etoday_kwh: 363.7, emonth_kwh: 2130, temp_c: 35.1 },
+          { sn: "118212232100007", name: "ZILLION - KOUTSOKOSTAS STAVROS", online: true, pac_kw: 63.05, etoday_kwh: 371.0, emonth_kwh: 2160, temp_c: 36.1 },
+          { sn: "110212218310004", name: "ZILLION - KOUTSOKOSTAS STAVROS", online: true, pac_kw: 62.10, etoday_kwh: 358.8, emonth_kwh: 2090, temp_c: 34.7 },
+          { sn: "110212214280015", name: "ZILLION - KOUTSOKOSTAS STAVROS", online: true, pac_kw: 65.18, etoday_kwh: 383.2, emonth_kwh: 2230, temp_c: 36.1 }
+        ],
+        history: {
+          daily: [
+            { date: "2026-12-01", kwh: 1612 }, { date: "2026-12-02", kwh: 1930 },
+            { date: "2026-12-03", kwh: 1995 }, { date: "2026-12-04", kwh: 465 },
+            { date: "2026-12-05", kwh: 1630 }, { date: "2026-12-06", kwh: 1230 },
+            { date: "2026-12-07", kwh: 1834.7 }
+          ],
+          monthly: [
+            { month: "2026-01", kwh: 29500 }, { month: "2026-02", kwh: 38500 },
+            { month: "2026-03", kwh: 63200 }, { month: "2026-04", kwh: 54800 },
+            { month: "2026-05", kwh: 75100 }, { month: "2026-06", kwh: 72400 },
+            { month: "2026-07", kwh: 83200 }, { month: "2026-08", kwh: 79400 },
+            { month: "2026-09", kwh: 68100 }, { month: "2026-10", kwh: 40800 },
+            { month: "2026-11", kwh: 26840 }, { month: "2026-12", kwh: 10700 }
+          ],
+          yearly: [
+            { year: "2021", kwh: 33200 }, { year: "2022", kwh: 602100 },
+            { year: "2023", kwh: 594300 }, { year: "2024", kwh: 674200 },
+            { year: "2025", kwh: 642140 }, { year: "2026", kwh: 642540 }
+          ]
+        }
+      };
+      renderSolisDashboard(latestSolisData);
+      renderSolisHistoryChart();
+      renderInteractiveSiteMap();
     }
 
     async function recordUserLogin(user) {
       try {
-        const sessKey = `kv_logged_${user.uid}`;
-        if (sessionStorage.getItem(sessKey)) return;
-        sessionStorage.setItem(sessKey, "1");
-        const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        const email = (user.email || "").toLowerCase();
+        if (!email) return;
+        const sessionKey = `logged_in_${email}`;
+        if (sessionStorage.getItem(sessionKey)) return;
+        sessionStorage.setItem(sessionKey, "1");
+
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        const device = isMobile ? "Κινητό" : "Υπολογιστής";
+
         await addDoc(collection(db, "login_logs"), {
-          email: user.email || "unknown",
-          uid: user.uid,
-          timestamp: Date.now(),
-          date_str: new Date().toLocaleString("el-GR"),
-          device: isMobile ? "📱 Κινητό" : "💻 Υπολογιστής"
+          email,
+          timestamp: new Date().toISOString(),
+          device
         });
-      } catch (err) {
-        console.warn("Αδυναμία καταγραφής εισόδου:", err);
+      } catch (e) {
+        console.warn("Δεν καταγράφηκε η είσοδος:", e);
       }
     }
 
-    // Έλεγχος κατάστασης Login
+    function getWelcomeGreeting(email) {
+      const em = (email || "").toLowerCase();
+      if (em.includes("stavros84")) return "👋 Καλώς ήρθες, Σταύρο!";
+      if (em.includes("georbabo")) return "👋 Καλώς ήρθες, Γιώργο!";
+      if (em.includes("installer") || em.includes("zillion")) return "👋 Καλώς ήρθες, Βασίλη!";
+      if (em.includes("harikouts")) return "👋 Καλώς ήρθες, Χάρη!";
+      if (em.includes("gabrilos1")) return "👋 Καλώς ήρθες, Γαβριήλ!";
+      return "👋 Καλώς ήρθες!";
+    }
+
     onAuthStateChanged(auth, (user) => {
+      if (isPreviewEnv) return;
       if (user) {
-        document.getElementById("login-screen").classList.add("hidden");
-        document.getElementById("app-screen").classList.remove("hidden");
+        document.getElementById("auth-screen").classList.add("hidden");
+        document.getElementById("dashboard-screen").classList.remove("hidden");
 
         const greeting = getWelcomeGreeting(user.email);
-        const badgeEl = document.getElementById("welcome-user-badge");
-        badgeEl.textContent = greeting;
-        badgeEl.classList.remove("hidden");
-
-        const logsBtn = document.getElementById("login-logs-btn");
-        if ((user.email || "").toLowerCase() === ADMIN_EMAIL) {
-          logsBtn.classList.remove("hidden");
-        } else {
-          logsBtn.classList.add("hidden");
+        const welcomeBadge = document.getElementById("welcome-user-badge");
+        if (welcomeBadge) {
+          welcomeBadge.textContent = greeting;
+          welcomeBadge.classList.remove("hidden");
+        }
+        if (!sessionStorage.getItem(`welcomed_${user.email}`)) {
+          sessionStorage.setItem(`welcomed_${user.email}`, "1");
+          showToast(greeting);
         }
 
         recordUserLogin(user);
-        startRealtimeListeners();
+
+        const isAdmin = (user.email || "").toLowerCase() === ADMIN_EMAIL;
+        document.getElementById("admin-logs-btn").classList.toggle("hidden", !isAdmin);
+
+        startRealtimeListeners(isAdmin);
       } else {
-        document.getElementById("login-screen").classList.remove("hidden");
-        document.getElementById("app-screen").classList.add("hidden");
+        document.getElementById("auth-screen").classList.remove("hidden");
+        document.getElementById("dashboard-screen").classList.add("hidden");
       }
     });
 
-    // Φόρμα Εισόδου
     document.getElementById("login-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("login-email").value.trim();
-      const password = document.getElementById("login-password").value;
+      const pass = document.getElementById("login-password").value;
       const errBox = document.getElementById("login-error");
-      const btn = document.getElementById("login-btn");
-
       errBox.classList.add("hidden");
-      btn.disabled = true;
-      btn.textContent = "Σύνδεση...";
-
       try {
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        showToast(getWelcomeGreeting(cred.user.email));
+        sessionStorage.removeItem(`logged_in_${email.toLowerCase()}`);
+        sessionStorage.removeItem(`welcomed_${email}`);
+        await signInWithEmailAndPassword(auth, email, pass);
       } catch (err) {
-        errBox.textContent = "Λάθος email ή κωδικός πρόσβασης (ή δεν έχει ενεργοποιηθεί το Firebase Config).";
+        errBox.textContent = "Λάθος email ή κωδικός πρόσβασης.";
         errBox.classList.remove("hidden");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Είσοδος στο Σύστημα";
       }
     });
 
     window.logoutUser = async () => {
-      try {
-        if (auth.currentUser) {
-          sessionStorage.removeItem(`kv_logged_${auth.currentUser.uid}`);
-        }
-        await signOut(auth);
-        showToast("Αποσυνδεθήκατε με επιτυχία.");
-      } catch (err) {
-        console.error(err);
+      if (isPreviewEnv) {
+        document.getElementById("dashboard-screen").classList.add("hidden");
+        document.getElementById("auth-screen").classList.remove("hidden");
+        showToast("Αποσυνδεθήκατε.");
+        return;
       }
+      if (auth.currentUser?.email) {
+        sessionStorage.removeItem(`logged_in_${auth.currentUser.email.toLowerCase()}`);
+        sessionStorage.removeItem(`welcomed_${auth.currentUser.email}`);
+      }
+      await signOut(auth);
+      showToast("Αποσυνδεθήκατε με επιτυχία.");
     };
 
-    window.openLoginLogsModal = async () => {
-      const modal = document.getElementById("login-logs-modal");
-      const summaryEl = document.getElementById("login-logs-summary");
-      const tbodyEl = document.getElementById("login-logs-tbody");
-      modal.classList.remove("hidden");
-      tbodyEl.innerHTML = `<tr><td colspan="3" class="py-4 text-center text-slate-400">Φόρτωση ιστορικού...</td></tr>`;
-
-      try {
-        const qLogs = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(50));
-        const snap = await getDocs(qLogs);
-        const logs = [];
-        const counts = {};
-
-        snap.forEach((d) => {
-          const item = d.data();
-          logs.push(item);
-          const em = item.email || "Άγνωστος";
-          if (!counts[em]) counts[em] = { count: 0, last: item.date_str || "-" };
-          counts[em].count += 1;
-        });
-
-        const usersList = Object.entries(counts);
-        summaryEl.innerHTML = usersList.length
-          ? usersList.map(([em, info]) => `
-              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
-                <p class="text-[11px] font-semibold text-amber-400 truncate" title="${em}">${em}</p>
-                <p class="text-lg font-extrabold text-white mt-0.5">${info.count} <span class="text-xs font-normal text-slate-400">είσοδοι</span></p>
-                <p class="text-[10px] text-slate-400 mt-1">Τελευταία: ${info.last}</p>
-              </div>
-            `).join("")
-          : `<div class="col-span-3 text-xs text-slate-400">Δεν υπάρχουν καταγεγραμμένες είσοδοι ακόμα.</div>`;
-
-        tbodyEl.innerHTML = logs.length
-          ? logs.map((l) => `
-              <tr class="hover:bg-slate-800/40">
-                <td class="py-2.5 px-3 font-medium text-slate-200">${l.email || "-"}</td>
-                <td class="py-2.5 px-3 text-slate-300">${l.date_str || "-"}</td>
-                <td class="py-2.5 px-3 text-slate-400">${l.device || "-"}</td>
-              </tr>
-            `).join("")
-          : `<tr><td colspan="3" class="py-4 text-center text-slate-400">Κανένα ιστορικό ακόμα.</td></tr>`;
-      } catch (err) {
-        tbodyEl.innerHTML = `<tr><td colspan="3" class="py-4 text-center text-red-400">Σφάλμα ανάγνωσης ιστορικού: ${err.message}</td></tr>`;
-      }
+    window.openLoginLogsModal = () => {
+      document.getElementById("login-logs-modal").classList.remove("hidden");
+      renderLoginLogsUI();
     };
 
     window.closeLoginLogsModal = () => {
       document.getElementById("login-logs-modal").classList.add("hidden");
     };
 
-    window.toggleParkLayoutView = () => {
-      isPhotoViewOpen = !isPhotoViewOpen;
-      const schemEl = document.getElementById("park-schematic-view");
-      const photoEl = document.getElementById("park-photo-view");
-      const btnEl = document.getElementById("toggle-park-view-btn");
-      if (isPhotoViewOpen) {
-        schemEl.classList.add("hidden");
-        photoEl.classList.remove("hidden");
-        btnEl.innerHTML = `<span>📐</span> Σχεδιάγραμμα Διάταξης`;
-      } else {
-        photoEl.classList.add("hidden");
-        schemEl.classList.remove("hidden");
-        btnEl.innerHTML = `<span>🛰️</span> Αεροφωτογραφία Πάρκου`;
+    function renderLoginLogsUI() {
+      const summaryEl = document.getElementById("login-logs-summary");
+      const tbodyEl = document.getElementById("login-logs-tbody");
+      if (!summaryEl || !tbodyEl) return;
+
+      if (loginLogsList.length === 0) {
+        summaryEl.innerHTML = `<div class="col-span-3 bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Δεν έχουν καταγραφεί είσοδοι ακόμα.</div>`;
+        tbodyEl.innerHTML = `<tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">Καμία καταγραφή.</td></tr>`;
+        return;
       }
+
+      const byUser = {};
+      loginLogsList.forEach(item => {
+        const em = item.email || "Άγνωστο";
+        if (!byUser[em]) byUser[em] = { count: 0, last: item.timestamp };
+        byUser[em].count += 1;
+        if (item.timestamp > byUser[em].last) byUser[em].last = item.timestamp;
+      });
+
+      summaryEl.innerHTML = Object.entries(byUser).map(([email, stat]) => {
+        const lastStr = stat.last ? new Date(stat.last).toLocaleString("el-GR") : "-";
+        const isMe = email === ADMIN_EMAIL;
+        return `
+          <div class="bg-slate-850 border ${isMe ? "border-slate-700" : "border-sky-500/40"} rounded-xl p-3.5">
+            <div class="text-[11px] font-mono ${isMe ? "text-slate-300" : "text-sky-300"} truncate" title="${email}">${email}</div>
+            <div class="text-xl font-extrabold text-white mt-1">${stat.count} <span class="text-xs font-normal text-slate-400">φορές</span></div>
+            <div class="text-[10px] text-slate-400 mt-1">Τελευταία: ${lastStr}</div>
+          </div>
+        `;
+      }).join("");
+
+      tbodyEl.innerHTML = loginLogsList.map(log => {
+        const dtStr = log.timestamp ? new Date(log.timestamp).toLocaleString("el-GR") : "-";
+        const isMe = (log.email || "") === ADMIN_EMAIL;
+        return `
+          <tr class="hover:bg-slate-850/60">
+            <td class="px-4 py-2.5 font-mono ${isMe ? "text-slate-300" : "text-sky-300 font-semibold"}">${log.email}</td>
+            <td class="px-4 py-2.5 text-slate-300">${dtStr}</td>
+            <td class="px-4 py-2.5 text-slate-400">${log.device || "-"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.switchTab = (tab) => {
+      document.getElementById("view-parks").classList.toggle("hidden", tab !== "parks");
+      document.getElementById("view-finance").classList.toggle("hidden", tab !== "finance");
+
+      document.getElementById("tab-parks").className = tab === "parks"
+        ? "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+        : "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer";
+
+      document.getElementById("tab-finance").className = tab === "finance"
+        ? "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+        : "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer";
     };
 
-    // Real-time Listeners από Firestore
-    function startRealtimeListeners() {
+    function startRealtimeListeners(isAdmin = false) {
       onSnapshot(doc(db, "parks", "solis_500kw"), (snap) => {
-        solisData = snap.exists() ? snap.data() : null;
-        renderDashboard();
+        if (!snap.exists()) return;
+        latestSolisData = snap.data();
+        renderSolisDashboard(latestSolisData);
+        renderSolisHistoryChart();
+        renderInteractiveSiteMap();
       });
 
-      onSnapshot(doc(db, "parks", "fronius_500kw"), (snap) => {
-        froniusData = snap.exists() ? snap.data() : null;
-        renderDashboard();
+      const finQuery = query(collection(db, "settlements"), orderBy("month", "desc"));
+      onSnapshot(finQuery, (snap) => {
+        allSettlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderFinanceView(allSettlements);
       });
 
-      const qSet = query(collection(db, "settlements"), orderBy("month", "desc"), limit(50));
-      onSnapshot(qSet, (snap) => {
-        settlementsList = [];
-        snap.forEach((d) => settlementsList.push({ id: d.id, ...d.data() }));
-        renderSettlements();
-      });
+      if (isAdmin) {
+        const logsQuery = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(50));
+        onSnapshot(logsQuery, (snap) => {
+          loginLogsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderLoginLogsUI();
+        });
+      }
     }
 
-    function renderDashboard() {
-      const sPac = solisData?.total_pac_kw || 0;
-      const fPac = froniusData?.total_pac_kw || 0;
-      const totalPac = sPac + fPac;
+    function renderSolisDashboard(data) {
+      const updated = data.updated_at ? new Date(data.updated_at).toLocaleString("el-GR") : "Άγνωστο";
+      document.getElementById("last-updated-text").textContent = `Τελευταία ενημέρωση: ${updated}`;
 
-      const sToday = solisData?.total_etoday_kwh || 0;
-      const fToday = froniusData?.total_etoday_kwh || 0;
-      const totalToday = sToday + fToday;
-
-      const sMonth = solisData?.total_emonth_kwh || 0;
-      const fMonth = froniusData?.total_emonth_kwh || 0;
-      const totalMonth = sMonth + fMonth;
-
-      const revToday = (sToday * 0.07) + (fToday * 0.06578);
-      const revMonth = (sMonth * 0.07) + (fMonth * 0.06578);
-
-      document.getElementById("kpi-total-pac").textContent = totalPac.toFixed(2);
-      document.getElementById("kpi-total-etoday").textContent = totalToday.toFixed(1);
-      document.getElementById("kpi-rev-today").textContent = `${revToday.toFixed(2)} €`;
-      document.getElementById("kpi-total-emonth").textContent = (totalMonth / 1000).toFixed(2);
-      document.getElementById("kpi-rev-month").textContent = `${revMonth.toFixed(2)} €`;
-
-      // Ενημέρωση mini animation ροής ρεύματος δίπλα στο LIVE API
-      const flowStatusEl = document.getElementById("power-flow-status");
+      const pac = Number(data.total_pac_kw || 0);
+      const todayKwh = Number(data.total_etoday_kwh || 0);
+      const monthKwh = Number(data.total_emonth_kwh || 0);
+      const monthMwh = monthKwh / 1000;
+      const online = Number(data.online_inverters || 0);
+      const totalInv = Number(data.total_inverters || 5);
       const nowHour = new Date().getHours();
-      const isNightTime = (nowHour >= 21 || nowHour < 6);
-      if (flowStatusEl) {
-        if (totalPac > 0.05) {
-          const speedSec = totalPac > 300 ? "0.45s" : (totalPac > 80 ? "0.75s" : "1.1s");
-          flowStatusEl.innerHTML = `
-            <svg class="w-11 h-4" viewBox="0 0 44 16" fill="none" title="Ενεργή έγχυση στο δίκτυο (${totalPac.toFixed(1)} kW)">
-              <line x1="2" y1="8" x2="42" y2="8" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
-              <line x1="2" y1="8" x2="42" y2="8" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" class="energy-flow-line" style="animation-duration: ${speedSec};"/>
-              <polygon points="38,5 43,8 38,11" fill="#34d399"/>
-            </svg>
-          `;
+      const isNightTime = nowHour >= 18 || nowHour < 7;
+
+      document.getElementById("kpi-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("kpi-today").textContent = `${todayKwh.toFixed(1)} kWh`;
+      document.getElementById("kpi-today-eur").textContent = `Εκτ. Έσοδα: ${(todayKwh * 0.07).toFixed(2)} €`;
+      document.getElementById("kpi-month").textContent = `${monthMwh.toFixed(2)} MWh`;
+      document.getElementById("kpi-month-eur").textContent = `Εκτ. Έσοδα: ${(monthKwh * 0.07).toFixed(2)} €`;
+      document.getElementById("kpi-inverters").textContent = `${online} / ${totalInv + 5}`;
+
+      document.getElementById("solis-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("solis-today").textContent = `${todayKwh.toFixed(1)} kWh`;
+      document.getElementById("solis-month").textContent = `${monthMwh.toFixed(2)} MWh`;
+
+      // Update Header Mini Flow Animation (Producing vs Sleep vs Fault X)
+      const hdrProd = document.getElementById("hdr-flow-producing");
+      const hdrFault = document.getElementById("hdr-flow-fault");
+      const hdrSleep = document.getElementById("hdr-flow-sleep");
+      const hdrLine = document.getElementById("hdr-flow-animated-line");
+      const hdrWidget = document.getElementById("header-flow-widget");
+
+      if (hdrProd && hdrFault && hdrSleep) {
+        hdrProd.classList.add("hidden");
+        hdrFault.classList.add("hidden");
+        hdrSleep.classList.add("hidden");
+
+        if (pac > 0.1) {
+          hdrProd.classList.remove("hidden");
+          const spd = Math.max(0.35, Math.min(1.8, 1.8 - (pac / 500) * 1.45)).toFixed(2) + "s";
+          if (hdrLine) hdrLine.style.setProperty("--flow-speed", spd);
+          if (hdrWidget) hdrWidget.title = `Ενεργή Παραγωγή: ${pac.toFixed(2)} kW προς ΔΕΔΔΗΕ`;
         } else if (isNightTime) {
-          flowStatusEl.innerHTML = `
-            <span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold flex items-center gap-0.5" title="Νυχτερινή αναμονή (Sleep Mode)">
-              🌙 zZ
-            </span>
-          `;
+          hdrSleep.classList.remove("hidden");
+          if (hdrWidget) hdrWidget.title = "Νυχτερινό Sleep Mode (Αναμονή ανατολής)";
         } else {
-          flowStatusEl.innerHTML = `
-            <svg class="w-11 h-4" viewBox="0 0 44 16" fill="none" title="Καμία έγχυση ενέργειας (0 kW)">
-              <line x1="2" y1="8" x2="15" y2="8" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
-              <line x1="29" y1="8" x2="42" y2="8" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
-              <circle cx="22" cy="8" r="6" fill="#450a0a" stroke="#ef4444" stroke-width="1.3"/>
-              <path d="M19.5 5.5L24.5 10.5M24.5 5.5L19.5 10.5" stroke="#f87171" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-          `;
+          hdrFault.classList.remove("hidden");
+          if (hdrWidget) hdrWidget.title = "Προσοχή: Μηδενική ροή ενέργειας προς ΔΕΔΔΗΕ!";
         }
       }
 
-      // Solis Card
-      document.getElementById("solis-pac").textContent = `${sPac.toFixed(2)} kW`;
-      document.getElementById("solis-etoday").textContent = `${sToday.toFixed(1)} kWh`;
-      document.getElementById("solis-emonth").textContent = `${(sMonth / 1000).toFixed(2)} MWh`;
-      document.getElementById("solis-rev-month").textContent = `${(sMonth * 0.07).toFixed(2)} €`;
-      const sRawOnline = solisData?.online_inverters ?? 0;
-      const sOnline = (isNightTime && sPac <= 0.05) ? 0 : sRawOnline;
-      const sTotal = solisData?.total_inverters ?? 5;
-      document.getElementById("solis-inv-count").textContent = `${sOnline}/${sTotal}`;
-      const sBadge = document.getElementById("solis-badge");
-      if (sOnline > 0) {
-        sBadge.textContent = "Online";
-        sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
-      } else if (isNightTime) {
-        sBadge.textContent = "🌙 Αναμονή (Νύχτα)";
-        sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30";
-      } else {
-        sBadge.textContent = "Offline";
-        sBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/15 text-red-400 border border-red-500/30";
-      }
+      const statusBadge = document.getElementById("solis-status-badge");
+      const outageBanner = document.getElementById("outage-banner");
+      const outageTitle = document.getElementById("outage-banner-title");
+      const outageDesc = document.getElementById("outage-banner-desc");
 
-      // Fronius Card
-      document.getElementById("fronius-pac").textContent = `${fPac.toFixed(2)} kW`;
-      document.getElementById("fronius-etoday").textContent = `${fToday.toFixed(1)} kWh`;
-      document.getElementById("fronius-emonth").textContent = `${(fMonth / 1000).toFixed(2)} MWh`;
-      document.getElementById("fronius-rev-month").textContent = `${(fMonth * 0.06578).toFixed(2)} €`;
-      const fRawOnline = froniusData?.online_inverters ?? 0;
-      const fOnline = (isNightTime && fPac <= 0.05) ? 0 : fRawOnline;
-      const fTotal = froniusData?.total_inverters ?? 5;
-      document.getElementById("fronius-inv-count").textContent = `${fOnline}/${fTotal}`;
-      const fBadge = document.getElementById("fronius-badge");
-      if (fOnline > 0) {
-        fBadge.textContent = "Online";
-        fBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
-      } else {
-        fBadge.textContent = "Αναμονή API";
-        fBadge.className = "px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400";
-      }
-
-      // Συνολικά Inverters
-      const totOnline = sOnline + fOnline;
-      const totAll = sTotal + fTotal;
-      document.getElementById("kpi-online-inv").textContent = `${totOnline} / ${totAll}`;
-      document.getElementById("kpi-inv-status-text").textContent =
-        isNightTime && totalPac <= 0.05
-          ? "🌙 Νυχτερινή αναμονή (Sleep Mode)"
-          : (totOnline === totAll ? "Όλα τα inverters σε λειτουργία" : `${totAll - totOnline} εκτός σύνδεσης / αναμονή`);
-
-      // Τελευταία ενημέρωση
-      const lastUpd = solisData?.updated_at || froniusData?.updated_at;
-      if (lastUpd) {
-        document.getElementById("last-updated-text").textContent = new Date(lastUpd).toLocaleString("el-GR");
-      }
-
-      updateParkMapPins();
-      renderHistoryChart();
-      renderInvertersTable();
-    }
-
-    function updateParkMapPins() {
-      const invs = solisData?.inverters || [];
-      const nowHr = new Date().getHours();
-      const nightNow = (nowHr >= 21 || nowHr < 6);
-      for (let i = 0; i < 5; i++) {
-        const inv = invs[i];
-        const isActive = inv?.online && !(nightNow && Number(inv?.pac_kw || 0) <= 0.05);
-        const kwEl = document.getElementById(`pin-kw-${i}`);
-        if (kwEl) {
-          if (inv) {
-            kwEl.textContent = `${Number(inv.pac_kw || 0).toFixed(1)} kW`;
-            kwEl.className = isActive
-              ? "mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-400 text-slate-950 shadow"
-              : "mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-700 text-slate-300 shadow";
-          } else {
-            kwEl.textContent = "-- kW";
-          }
-        }
-        const sKw = document.getElementById(`schem-kw-${i}`);
-        const sToday = document.getElementById(`schem-today-${i}`);
-        const sSt = document.getElementById(`schem-st-${i}`);
-        if (sKw) sKw.textContent = `${Number(inv?.pac_kw || 0).toFixed(2)} kW`;
-        if (sToday) sToday.textContent = `Σήμερα: ${Number(inv?.etoday_kwh || 0).toFixed(1)} kWh`;
-        if (sSt) {
-          sSt.className = isActive
-            ? "w-2.5 h-2.5 rounded-full bg-emerald-400 status-pulse"
-            : (nightNow ? "w-2.5 h-2.5 rounded-full bg-indigo-400" : "w-2.5 h-2.5 rounded-full bg-slate-600");
-        }
-      }
-      window.selectParkInverter(window.selectedInvIdx);
-    }
-
-    window.selectParkInverter = (idx) => {
-      window.selectedInvIdx = idx;
-      const invs = solisData?.inverters || [];
-      const inv = invs[idx];
-
-      for (let i = 0; i < 5; i++) {
-        const pin = document.getElementById(`pin-inv-${i}`);
-        if (pin) {
-          const badge = pin.querySelector("span:first-child");
-          if (i === idx) {
-            badge.classList.add("ring-2", "ring-white", "scale-110");
-          } else {
-            badge.classList.remove("ring-2", "ring-white", "scale-110");
-          }
-        }
-        const schemCard = document.getElementById(`schem-inv-${i}`);
-        if (schemCard) {
-          schemCard.className = i === idx
-            ? "text-left p-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/80 transition cursor-pointer space-y-1.5"
-            : "text-left p-3.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-400 transition cursor-pointer space-y-1.5";
-        }
-      }
-
-      document.getElementById("selected-inv-title").textContent = `INV ${idx + 1} — Solis 100 kW`;
-      document.getElementById("selected-inv-sn").textContent = inv?.sn || "--";
-      document.getElementById("selected-inv-pac").textContent = `${Number(inv?.pac_kw || 0).toFixed(2)} kW`;
-      document.getElementById("selected-inv-etoday").textContent = `${Number(inv?.etoday_kwh || 0).toFixed(1)} kWh`;
-      document.getElementById("selected-inv-emonth").textContent = `${Number(inv?.emonth_kwh || 0).toFixed(1)} kWh`;
-      document.getElementById("selected-inv-temp").textContent = `${Number(inv?.temp_c || 0).toFixed(1)} °C`;
-
-      const nowHr = new Date().getHours();
-      const nightNow = (nowHr >= 21 || nowHr < 6);
-      const isInvActive = inv?.online && !(nightNow && Number(inv?.pac_kw || 0) <= 0.05);
-      const stEl = document.getElementById("selected-inv-status");
-      if (isInvActive) {
-        stEl.textContent = "Online";
-        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 whitespace-nowrap";
-      } else if (nightNow) {
-        stEl.textContent = "🌙 Αναμονή (Νύχτα)";
-        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-300 whitespace-nowrap";
-      } else {
-        stEl.textContent = "Offline";
-        stEl.className = "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/15 text-red-400 whitespace-nowrap";
-      }
-    };
-
-    window.setHistoryPeriod = (period) => {
-      currentHistoryPeriod = period;
-      ["daily", "monthly", "yearly"].forEach((p) => {
-        const btn = document.getElementById(`hist-btn-${p}`);
-        if (p === period) {
-          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer";
-        } else {
-          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
-        }
+      const inverters = data.inverters || [];
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length
+        : 0;
+      const underperformingInvs = inverters.filter(i => {
+        const diffPct = avgToday > 10 ? ((Number(i.etoday_kwh || 0) - avgToday) / avgToday) * 100 : 0;
+        return diffPct <= -10;
       });
-      renderHistoryChart();
-    };
 
-    function renderHistoryChart() {
-      const hist = solisData?.history || { daily: [], monthly: [], yearly: [] };
-      const list = hist[currentHistoryPeriod] || [];
-
-      const labels = list.map((item) => item.date || item.month || item.year || "");
-      const values = list.map((item) => Number(item.kwh || 0));
-
-      const totalKwh = values.reduce((a, b) => a + b, 0);
-      const avgKwh = values.length ? totalKwh / values.length : 0;
-      const totalEur = totalKwh * 0.07;
-
-      document.getElementById("hist-total-kwh").textContent =
-        totalKwh >= 1000 ? `${(totalKwh / 1000).toFixed(2)} MWh` : `${totalKwh.toFixed(1)} kWh`;
-      document.getElementById("hist-avg-kwh").textContent =
-        avgKwh >= 1000 ? `${(avgKwh / 1000).toFixed(2)} MWh` : `${avgKwh.toFixed(1)} kWh`;
-      document.getElementById("hist-total-eur").textContent = `${totalEur.toFixed(2)} €`;
-
-      const ctx = document.getElementById("historyChart").getContext("2d");
-      if (historyChartInstance) {
-        historyChartInstance.destroy();
+      if (online === 0 && totalInv > 0 && !isNightTime) {
+        statusBadge.textContent = "Offline (0/5)";
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+        outageTitle.textContent = "ΠΡΟΣΟΧΗ: Πιθανή Διακοπή Ρεύματος / Πτώση Ασφάλειας (KOUTSOKOSTAS STAVROS)";
+        outageDesc.textContent = "Και τα 5 ενεργά inverters εμφανίζονται Offline εν ώρα ηλιοφάνειας. Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ.";
+        outageBanner.classList.remove("hidden");
+      } else if (online < totalInv && isNightTime) {
+        statusBadge.textContent = `🌙 Νυχτερινή Αναμονή (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium";
+        outageBanner.classList.add("hidden");
+      } else if (online < totalInv) {
+        statusBadge.textContent = `⚠️ Σφάλμα Inverter (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+        outageTitle.textContent = `ΠΡΟΣΟΧΗ: ${totalInv - online} Inverter εκτός λειτουργίας (KOUTSOKOSTAS STAVROS)`;
+        outageDesc.textContent = "Εντοπίστηκε απώλεια επικοινωνίας/παραγωγής σε inverter εν ώρα λειτουργίας. Στείλτε αναφορά στον εγκαταστάτη.";
+        outageBanner.classList.remove("hidden");
+      } else if (underperformingInvs.length > 0) {
+        statusBadge.textContent = `⚠️ Απόκλιση Απόδοσης (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium";
+        outageTitle.textContent = "ΠΡΟΣΟΧΗ: Εντοπίστηκε Μειωμένη Απόδοση σε Inverter / String";
+        outageDesc.textContent = `Απόκλιση άνω του 10% από τον μέσο όρο. Ελέγξτε τα strings ή στείλτε αναφορά στο info@zillion.gr.`;
+        outageBanner.classList.remove("hidden");
+      } else {
+        statusBadge.textContent = `Online (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium";
+        outageBanner.classList.add("hidden");
       }
 
-      historyChartInstance = new Chart(ctx, {
+      const tbody = document.getElementById("solis-inverters-body");
+      if (inverters.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-6 text-center text-slate-500">Δεν βρέθηκαν καταγεγραμμένα inverters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = inverters.map(inv => {
+        const snStr = String(inv.sn || "");
+        const suffix = snStr.slice(-3);
+        const zone = INVERTER_ZONES[suffix] || { cadColor: "#94a3b8", label: inv.name, zoneName: "" };
+        const invToday = Number(inv.etoday_kwh || 0);
+        const diffPct = avgToday > 10 ? ((invToday - avgToday) / avgToday) * 100 : 0;
+
+        const diffBadge = Math.abs(diffPct) < 5
+          ? `<span class="text-xs text-emerald-400 font-medium">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%</span>`
+          : (diffPct <= -10
+            ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">⚠️ ${diffPct.toFixed(1)}%</span>`
+            : `<span class="text-xs text-slate-300">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%</span>`);
+
+        const dot = inv.online
+          ? `<span class="inline-flex items-center gap-1.5 text-emerald-400 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`
+          : (isNightTime
+            ? `<span class="inline-flex items-center gap-1.5 text-indigo-300 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>Standby</span>`
+            : `<span class="inline-flex items-center gap-1.5 text-red-400 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-red-400"></span>Offline</span>`);
+
+        const isSelected = suffix === selectedInverterSuffix;
+
+        return `
+          <tr onclick="selectInverterZone('${suffix}')" class="hover:bg-slate-850/80 transition cursor-pointer ${isSelected ? "bg-slate-850/90" : ""}">
+            <td class="px-5 py-3.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${zone.cadColor}"></span>
+                <div>
+                  <div class="font-semibold text-white text-xs md:text-sm">${zone.label || inv.name} <span class="text-[11px] font-normal text-slate-400">• ${zone.zoneName}</span></div>
+                  <div class="text-[11px] text-slate-500 font-mono">${snStr}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-5 py-3.5">${dot}</td>
+            <td class="px-5 py-3.5 font-semibold text-amber-400">${Number(inv.pac_kw || 0).toFixed(2)} kW</td>
+            <td class="px-5 py-3.5 text-slate-200">${invToday.toFixed(1)} kWh</td>
+            <td class="px-5 py-3.5">${diffBadge}</td>
+            <td class="px-5 py-3.5 text-slate-300">${(Number(inv.emonth_kwh || 0) / 1000).toFixed(2)} MWh</td>
+            <td class="px-5 py-3.5 text-slate-400">${Number(inv.temp_c || 0).toFixed(1)} °C</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // --- INTERACTIVE SITE MAP RENDERING ---
+    window.selectInverterZone = (suffix) => {
+      if (!INVERTER_ZONES[suffix]) return;
+      selectedInverterSuffix = suffix;
+      if (latestSolisData) renderSolisDashboard(latestSolisData);
+      renderInteractiveSiteMap();
+    };
+
+    window.setSiteMapMode = (mode) => {
+      siteMapMode = mode;
+      const cadBtn = document.getElementById("btn-map-cad");
+      const healthBtn = document.getElementById("btn-map-health");
+      if (cadBtn && healthBtn) {
+        cadBtn.className = mode === "cad"
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+        healthBtn.className = mode === "health"
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      }
+      renderInteractiveSiteMap();
+    };
+
+    window.togglePhotoReal = () => {
+      photoRealEnabled = !photoRealEnabled;
+      const img = document.getElementById("drone-bg-img");
+      const btn = document.getElementById("btn-photo-real");
+      const gridBg = document.getElementById("svg-bg-grid");
+
+      if (photoRealEnabled) {
+        img.src = "Solis-Park.jpg";
+        img.onerror = () => {
+          photoRealEnabled = false;
+          img.classList.add("hidden");
+          if (gridBg) gridBg.classList.remove("hidden");
+          btn.className = "px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer flex items-center gap-1.5";
+          showToast("⚠️ Ανέβασε πρώτα το Solis-Park.jpg στο GitHub repo!");
+        };
+        img.classList.remove("hidden");
+        if (gridBg) gridBg.classList.add("hidden");
+        btn.className = "px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold border border-emerald-400 transition cursor-pointer flex items-center gap-1.5 shadow-sm";
+      } else {
+        img.classList.add("hidden");
+        if (gridBg) gridBg.classList.remove("hidden");
+        btn.className = "px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition cursor-pointer flex items-center gap-1.5";
+      }
+    };
+
+    window.toggleAlignPanel = () => {
+      document.getElementById("map-align-bar").classList.toggle("hidden");
+    };
+
+    window.updateMapAlign = () => {
+      const x = document.getElementById("align-x").value;
+      const y = document.getElementById("align-y").value;
+      const sx = Number(document.getElementById("align-sx").value) / 100;
+      const sy = Number(document.getElementById("align-sy").value) / 100;
+      const g = document.getElementById("svg-master-transform");
+      if (g) g.setAttribute("transform", `translate(${x}, ${y}) scale(${sx}, ${sy})`);
+    };
+
+    window.resetMapAlign = () => {
+      document.getElementById("align-x").value = 0;
+      document.getElementById("align-y").value = 0;
+      document.getElementById("align-sx").value = 100;
+      document.getElementById("align-sy").value = 100;
+      updateMapAlign();
+    };
+
+    function renderInteractiveSiteMap() {
+      const tablesLayer = document.getElementById("svg-tables-layer");
+      const invLayer = document.getElementById("svg-inverters-layer");
+      if (!tablesLayer || !invLayer) return;
+
+      const inverters = latestSolisData?.inverters || [];
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length
+        : 0;
+      const nowHour = new Date().getHours();
+      const isNightTime = nowHour >= 18 || nowHour < 7;
+
+      const invStatsBySuffix = {};
+      inverters.forEach(inv => {
+        const sfx = String(inv.sn || "").slice(-3);
+        const today = Number(inv.etoday_kwh || 0);
+        const diffPct = avgToday > 10 ? ((today - avgToday) / avgToday) * 100 : 0;
+        invStatsBySuffix[sfx] = { ...inv, diffPct };
+      });
+
+      tablesLayer.innerHTML = PARK_TABLES.map(tbl => {
+        const zone = INVERTER_ZONES[tbl.inv];
+        const stat = invStatsBySuffix[tbl.inv];
+        const isSelected = tbl.inv === selectedInverterSuffix;
+
+        let fill = zone.cadFill;
+        let stroke = zone.cadStroke;
+
+        if (siteMapMode === "health") {
+          if (!stat) {
+            fill = "rgba(148, 163, 184, 0.25)";
+            stroke = "#94a3b8";
+          } else if (!stat.online && !isNightTime) {
+            fill = "rgba(239, 68, 68, 0.55)";
+            stroke = "#f87171";
+          } else if (stat.diffPct <= -10) {
+            fill = "rgba(245, 158, 11, 0.55)";
+            stroke = "#fbbf24";
+          } else if (!stat.online && isNightTime) {
+            fill = "rgba(99, 102, 241, 0.35)";
+            stroke = "#818cf8";
+          } else {
+            fill = "rgba(16, 185, 129, 0.48)";
+            stroke = "#34d399";
+          }
+        }
+
+        const strokeW = isSelected ? 2.5 : 1.2;
+        const opacity = isSelected ? 1 : 0.78;
+        const rotAttr = tbl.rot ? `transform="rotate(${tbl.rot} ${tbl.x + tbl.w / 2} ${tbl.y + tbl.h / 2})"` : "";
+
+        return `
+          <g onclick="selectInverterZone('${tbl.inv}')" ${rotAttr} style="cursor:pointer; opacity:${opacity}">
+            <rect x="${tbl.x}" y="${tbl.y}" width="${tbl.w}" height="${tbl.h}" rx="3" fill="${fill}" stroke="${isSelected ? "#ffffff" : stroke}" stroke-width="${strokeW}" />
+            <line x1="${tbl.x}" y1="${tbl.y + tbl.h / 2}" x2="${tbl.x + tbl.w}" y2="${tbl.y + tbl.h / 2}" stroke="rgba(255,255,255,0.22)" stroke-width="0.8" />
+            <title>${tbl.name} → ${zone.label}</title>
+          </g>
+        `;
+      }).join("");
+
+      invLayer.innerHTML = Object.values(INVERTER_ZONES).map(z => {
+        const isSelected = z.suffix === selectedInverterSuffix;
+        const stat = invStatsBySuffix[z.suffix];
+        const liveKw = stat ? Number(stat.pac_kw || 0) : 0;
+        const isEast = z.marker.x > 480;
+        const boxX = isEast ? -24 : -36;
+        const pillX = isEast ? 38 : -100;
+        return `
+          <g onclick="selectInverterZone('${z.suffix}')" transform="translate(${z.marker.x}, ${z.marker.y})" style="cursor:pointer">
+            <rect x="${boxX}" y="-11" width="58" height="22" rx="4" fill="${isSelected ? "#ffffff" : "#0f172a"}" stroke="${z.cadColor}" stroke-width="2.5" />
+            <text x="${boxX + 29}" y="4" text-anchor="middle" fill="${isSelected ? "#0f172a" : "#ffffff"}" font-size="10.5" font-weight="bold" font-family="sans-serif">${z.shortName}</text>
+            <rect x="${pillX}" y="-11" width="58" height="22" rx="5" fill="rgba(9, 13, 22, 0.92)" stroke="${isSelected ? "#ffffff" : z.cadColor}" stroke-width="1.4" />
+            <text x="${pillX + 29}" y="4" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="800" font-family="monospace">${liveKw.toFixed(1)} kW</text>
+          </g>
+        `;
+      }).join("");
+
+      const activeZone = INVERTER_ZONES[selectedInverterSuffix] || INVERTER_ZONES["007"];
+      const activeStat = invStatsBySuffix[selectedInverterSuffix];
+
+      // --- UPDATE LIVE ENERGY FLOW ANIMATION SPEED & GRID EXPORT ---
+      const totalPac = Number(latestSolisData?.total_pac_kw || 0);
+      const subKwEl = document.getElementById("svg-substation-kw");
+      const gridKwEl = document.getElementById("svg-grid-export-kw");
+      const towerGroup = document.getElementById("deddie-tower-group");
+      const flowLines = ["flow-west-line", "flow-east-line", "flow-grid-line"];
+
+      if (subKwEl) subKwEl.textContent = `${totalPac.toFixed(1)} kW`;
+      if (gridKwEl) gridKwEl.textContent = `${totalPac.toFixed(1)} kW`;
+
+      if (totalPac > 0.2) {
+        const speedSec = Math.max(0.35, Math.min(2.2, 2.2 - (totalPac / 500) * 1.85)).toFixed(2) + "s";
+        flowLines.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.classList.remove("energy-flow-idle");
+            el.classList.add("energy-flow-active");
+            el.style.setProperty("--flow-speed", speedSec);
+          }
+        });
+        if (towerGroup) towerGroup.classList.add("grid-tower-active");
+      } else {
+        flowLines.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.classList.remove("energy-flow-active");
+            el.classList.add("energy-flow-idle");
+          }
+        });
+        if (towerGroup) towerGroup.classList.remove("grid-tower-active");
+      }
+
+      // --- FLOATING REAL-TIME CALLOUT ON SELECTED INVERTER ZONE ---
+      const calloutEl = document.getElementById("svg-live-callout");
+      if (calloutEl) {
+        const liveKw = activeStat ? Number(activeStat.pac_kw || 0) : 0;
+        const loadPct = Math.round((liveKw / 100) * 100);
+        const cx = Math.min(710, Math.max(60, activeZone.marker.x - 130));
+        const cy = Math.max(22, activeZone.marker.y - 72);
+        calloutEl.setAttribute("transform", `translate(${cx}, ${cy})`);
+        calloutEl.innerHTML = `
+          <rect x="0" y="0" width="260" height="52" rx="10" fill="rgba(9, 13, 22, 0.95)" stroke="${activeZone.cadColor}" stroke-width="2" />
+          <text x="12" y="18" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">${activeZone.shortName} • <tspan fill="#94a3b8" font-family="monospace" font-size="9.5">SN: ${activeZone.fullSn}</tspan></text>
+          <text x="12" y="39" fill="#fbbf24" font-size="14" font-weight="800" font-family="monospace">⚡ ${liveKw.toFixed(2)} kW</text>
+          <text x="148" y="38" fill="#34d399" font-size="11" font-weight="bold" font-family="sans-serif">(${loadPct}% • ${activeStat ? Number(activeStat.etoday_kwh || 0).toFixed(0) : 0} kWh)</text>
+        `;
+      }
+
+      document.getElementById("insp-color-dot").style.background = activeZone.cadColor;
+      document.getElementById("insp-title").textContent = `${activeZone.label} — ${activeZone.zoneName}`;
+      document.getElementById("insp-sn").textContent = activeZone.fullSn;
+      document.getElementById("insp-loc").textContent = activeZone.location;
+      document.getElementById("insp-tables-desc").textContent = activeZone.tablesDesc;
+
+      const badgeEl = document.getElementById("insp-badge");
+      if (activeStat) {
+        const liveKw = Number(activeStat.pac_kw || 0);
+        const loadPct = Math.round((liveKw / 100) * 100);
+        document.getElementById("insp-live-kw").textContent = `${liveKw.toFixed(2)} kW`;
+        document.getElementById("insp-load-pct").textContent = `(${loadPct}% φορτίο)`;
+        document.getElementById("insp-temp").textContent = `${Number(activeStat.temp_c || 0).toFixed(1)} °C`;
+        document.getElementById("insp-today").textContent = `${Number(activeStat.etoday_kwh || 0).toFixed(1)} kWh`;
+        const dPct = activeStat.diffPct || 0;
+        const diffEl = document.getElementById("insp-diff");
+        diffEl.textContent = `${dPct >= 0 ? "+" : ""}${dPct.toFixed(1)}% vs Μ.Ο.`;
+        diffEl.className = dPct <= -10 ? "text-amber-400 text-xs font-bold" : "text-emerald-400 text-xs font-bold";
+
+        if (activeStat.online) {
+          badgeEl.textContent = "Online";
+          badgeEl.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold";
+        } else if (isNightTime) {
+          badgeEl.textContent = "🌙 Standby";
+          badgeEl.className = "text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold";
+        } else {
+          badgeEl.textContent = "Offline";
+          badgeEl.className = "text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-semibold";
+        }
+      } else {
+        document.getElementById("insp-today").textContent = "-- kWh";
+        document.getElementById("insp-diff").textContent = "--";
+        badgeEl.textContent = "Αναμονή";
+      }
+
+      document.getElementById("insp-quick-pills").innerHTML = Object.values(INVERTER_ZONES).map(z => {
+        const active = z.suffix === selectedInverterSuffix;
+        return `
+          <button onclick="selectInverterZone('${z.suffix}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${active ? "bg-slate-800 text-white border-white" : "bg-slate-950 text-slate-400 border-slate-800 hover:text-white"}">
+            <span class="w-2 h-2 rounded-full" style="background:${z.cadColor}"></span>${z.shortName}
+          </button>
+        `;
+      }).join("");
+    }
+
+    // --- SOLIS HISTORY CHART ---
+    window.setSolisChartMode = (mode) => {
+      solisChartMode = mode;
+      ["daily", "monthly", "yearly"].forEach(m => {
+        const btn = document.getElementById(`btn-solis-${m}`);
+        if (!btn) return;
+        btn.className = m === mode
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      });
+      renderSolisHistoryChart();
+    };
+
+    function renderSolisHistoryChart() {
+      const canvas = document.getElementById("solisHistoryChart");
+      if (!canvas) return;
+      const history = latestSolisData?.history || {};
+      const greekMonths = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιού", "Ιού", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+
+      let labels = [];
+      let values = [];
+      let unit = "kWh";
+      let barColor = "#10b981";
+      let subtitle = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
+      let totalKwh = 0;
+
+      if (solisChartMode === "daily") {
+        const list = history.daily || [];
+        labels = list.map(d => {
+          const parts = String(d.date || "").split("-");
+          if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
+          if (parts.length === 2) return `${parts[1]}/${parts[0]}`;
+          return String(d.date || "");
+        });
+        values = list.map(d => Number(d.kwh || 0));
+        totalKwh = values.reduce((a, b) => a + b, 0);
+        unit = "kWh";
+        barColor = "#10b981";
+        subtitle = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
+      } else if (solisChartMode === "monthly") {
+        const list = history.monthly || [];
+        labels = list.map(m => {
+          const idx = parseInt(String(m.month || "").split("-")[1], 10) - 1;
+          return greekMonths[idx] || m.month;
+        });
+        values = list.map(m => Number((Number(m.kwh || 0) / 1000).toFixed(2)));
+        totalKwh = list.reduce((a, b) => a + Number(b.kwh || 0), 0);
+        unit = "MWh";
+        barColor = "#38bdf8";
+        subtitle = "Μηνιαία παραγωγή τρέχοντος έτους (MWh)";
+      } else {
+        let list = history.yearly || [];
+        if (list.length === 0 && (history.monthly || []).length > 0) {
+          const yr = String(history.monthly[0].month || new Date().getFullYear()).slice(0, 4);
+          const yrSum = history.monthly.reduce((a, b) => a + Number(b.kwh || 0), 0);
+          list = [{ year: yr, kwh: yrSum }];
+        }
+        labels = list.map(y => String(y.year));
+        values = list.map(y => Number((Number(y.kwh || 0) / 1000).toFixed(2)));
+        totalKwh = list.reduce((a, b) => a + Number(b.kwh || 0), 0);
+        unit = "MWh";
+        barColor = "#eab308";
+        subtitle = "Συνολική ετήσια παραγωγή ανά έτος λειτουργίας (MWh)";
+      }
+
+      document.getElementById("solis-chart-subtitle").textContent = subtitle;
+      const sumDisplay = unit === "MWh" ? `${(totalKwh / 1000).toLocaleString("el-GR", { maximumFractionDigits: 2 })} MWh` : `${totalKwh.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      const avgVal = values.length > 0 ? (values.reduce((a, b) => a + b, 0) / values.length) : 0;
+      const avgDisplay = `${avgVal.toLocaleString("el-GR", { maximumFractionDigits: 2 })} ${unit}`;
+
+      document.getElementById("solis-chart-sum").textContent = sumDisplay;
+      document.getElementById("solis-chart-avg").textContent = avgDisplay;
+      document.getElementById("solis-chart-eur").textContent = `${(totalKwh * 0.07).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+      if (solisHistoryChartInstance) solisHistoryChartInstance.destroy();
+      solisHistoryChartInstance = new Chart(canvas, {
         type: "bar",
         data: {
-          labels: labels.length ? labels : ["Αναμονή δεδομένων"],
+          labels,
           datasets: [{
-            label: "Παραγωγή (kWh)",
-            data: values.length ? values : [0],
-            backgroundColor: "rgba(245, 158, 11, 0.75)",
-            borderColor: "#f59e0b",
-            borderWidth: 1,
-            borderRadius: 6
+            label: `Παραγωγή (${unit})`,
+            data: values,
+            backgroundColor: barColor,
+            borderRadius: 6,
+            maxBarThickness: 42
           }]
         },
         options: {
@@ -1039,200 +1490,382 @@
             legend: { display: false },
             tooltip: {
               callbacks: {
-                label: (ctx) => {
-                  const kwh = Number(ctx.raw || 0);
-                  const eur = (kwh * 0.07).toFixed(2);
-                  return ` ${kwh.toLocaleString("el-GR")} kWh (${eur} €)`;
-                }
+                label: (ctx) => `${ctx.parsed.y.toLocaleString("el-GR")} ${unit}`
               }
             }
           },
           scales: {
-            x: {
-              ticks: { color: "#94a3b8", font: { size: 11 } },
-              grid: { display: false }
-            },
+            x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
             y: {
-              ticks: { color: "#94a3b8", font: { size: 11 } },
-              grid: { color: "rgba(51, 65, 85, 0.4)" }
+              beginAtZero: true,
+              grid: { color: "rgba(148, 163, 184, 0.1)" },
+              ticks: {
+                color: "#94a3b8",
+                font: { size: 11 },
+                callback: (v) => `${v} ${unit}`
+              }
             }
           }
         }
       });
     }
 
-    function renderInvertersTable() {
-      const tbody = document.getElementById("inverters-tbody");
-      const allInvs = [
-        ...(solisData?.inverters || []).map((i) => ({ ...i, park: "ΚΟΥΤΣΟΚΩΣΤΑΣ (Solis)" })),
-        ...(froniusData?.inverters || []).map((i) => ({ ...i, park: "ΒΑΒΟΥΛΙΔΗΣ (Fronius)" }))
-      ];
+    // --- PDF PARSER (OPTIMUS & DAPEEP) ---
+    document.getElementById("pdf-upload-input").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
 
-      if (allInvs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Δεν υπάρχουν διαθέσιμα στοιχεία inverters ακόμα.</td></tr>`;
+      showToast("Ανάγνωση PDF...");
+      const arrayBuffer = await file.arrayBuffer();
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+      let fullText = "";
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += content.items.map(item => item.str).join(" ") + "\n";
+      }
+
+      pendingParsedRecord = parseFinancialPdfText(fullText, file.name);
+      document.getElementById("parsed-type").textContent = pendingParsedRecord.type;
+      document.getElementById("parsed-period").textContent = pendingParsedRecord.period;
+      document.getElementById("parsed-mwh").textContent = `${pendingParsedRecord.mwh.toFixed(3)} MWh`;
+      document.getElementById("parsed-amount").textContent = `${pendingParsedRecord.total_paid.toFixed(2)} €`;
+      document.getElementById("pdf-preview-box").classList.remove("hidden");
+    });
+
+    function parseFinancialPdfText(text, fileName) {
+      const cleanNum = (str) => str ? parseFloat(str.replace(/\./g, "").replace(",", ".")) : 0;
+      const park = text.includes("17587") || text.includes("KOUTSOKOSTAS") || fileName.includes("KOUTSOKOSTAS")
+        ? "KOUTSOKOSTAS STAVROS (Solis)"
+        : "VAVOULIDIS GEORGIOS (Fronius)";
+
+      if (text.includes("Weekly Clearing") || fileName.includes("Weekly_Clearing")) {
+        const fileDates = fileName.match(/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/);
+        const textDates = text.match(/(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
+        const monthKey = fileDates ? `${fileDates[1]}-${fileDates[2]}`
+          : (textDates ? `${textDates[3]}-${textDates[2]}` : new Date().toISOString().slice(0, 7));
+        const periodLabel = fileDates
+          ? `${fileDates[3]}/${fileDates[2]} - ${fileDates[6]}/${fileDates[5]}/${fileDates[4]}`
+          : (textDates ? `${textDates[1]}/${textDates[2]} - ${textDates[4]}/${textDates[5]}/${textDates[6]}` : monthKey);
+
+        const rowMatch = text.match(/0,500\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+(-?[\d.,]+)\s+([\d.,]+)/);
+        return {
+          type: "Optimus Εβδομαδιαία",
+          month: monthKey,
+          period: periodLabel,
+          park,
+          mwh: rowMatch ? cleanNum(rowMatch[1]) : 0,
+          avg_price: rowMatch ? cleanNum(rowMatch[2]) : 0,
+          net_amount: rowMatch ? cleanNum(rowMatch[4]) : 0,
+          commission: rowMatch ? cleanNum(rowMatch[5]) : 0,
+          total_paid: rowMatch ? cleanNum(rowMatch[6]) : 0,
+          source_file: fileName,
+          created_at: new Date().toISOString()
+        };
+      }
+
+      if (text.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || fileName.includes("OE_SETTLEMENT")) {
+        const fileMonth = fileName.match(/^(\d{4})(\d{2})_/);
+        const textPeriod = text.match(/(\d{2})\s*\/\s*(\d{2})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
+        const monthKey = fileMonth ? `${fileMonth[1]}-${fileMonth[2]}`
+          : (textPeriod ? `${textPeriod[5]}-${textPeriod[2]}` : new Date().toISOString().slice(0, 7));
+        const periodLabel = textPeriod ? `${textPeriod[1]}/${textPeriod[2]}-${textPeriod[3]}/${textPeriod[4]}/${textPeriod[5]}` : monthKey;
+
+        const mwhMatch = text.match(/([\d.,]+)\s*MWh/);
+        const priceMatch = text.match(/(\d+,\d{5,6})/);
+        const rawPrice = priceMatch ? cleanNum(priceMatch[1]) : 0;
+        const avgPrice = (rawPrice > 150 && String(Math.floor(rawPrice)).startsWith("1"))
+          ? +(rawPrice - 100).toFixed(2)
+          : +rawPrice.toFixed(2);
+
+        const allAmounts = [...text.matchAll(/(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*€/g)]
+          .map(m => cleanNum(m[1]))
+          .filter(n => n > -20000 && n < 20000);
+        const feeVal = allAmounts.find(n => n < 0 && n > -500) || 0;
+        const grossVal = Math.max(0, ...allAmounts);
+        const finalVal = (grossVal > 0 && feeVal < 0) ? +(grossVal + feeVal).toFixed(2) : grossVal;
+
+        return {
+          type: "Optimus Μηνιαία",
+          month: monthKey,
+          period: periodLabel,
+          park,
+          mwh: mwhMatch ? cleanNum(mwhMatch[1]) : 0,
+          avg_price: avgPrice,
+          net_amount: grossVal,
+          commission: feeVal,
+          total_paid: finalVal,
+          source_file: fileName,
+          created_at: new Date().toISOString()
+        };
+      }
+
+      const amountMatch = text.match(/(?:Σύνολο|Πληρωτέο|Καθαρή Αξία)[^\d]*([\d.,]+)/i);
+      const periodMatch = text.match(/(\d{2})\/(\d{4})/);
+      const monthKey = periodMatch ? `${periodMatch[2]}-${periodMatch[1]}` : new Date().toISOString().slice(0, 7);
+
+      return {
+        type: "ΔΑΠΕΕΠ Ενίσχυση",
+        month: monthKey,
+        period: monthKey,
+        park,
+        mwh: 0,
+        avg_price: 0,
+        net_amount: amountMatch ? cleanNum(amountMatch[1]) : 0,
+        commission: 0,
+        total_paid: amountMatch ? cleanNum(amountMatch[1]) : 0,
+        source_file: fileName,
+        created_at: new Date().toISOString()
+      };
+    }
+
+    window.saveParsedSettlement = async () => {
+      if (!pendingParsedRecord) return;
+      try {
+        await addDoc(collection(db, "settlements"), pendingParsedRecord);
+        document.getElementById("pdf-preview-box").classList.add("hidden");
+        pendingParsedRecord = null;
+        showToast("Η εκκαθάριση αποθηκεύτηκε!");
+      } catch (e) {
+        showToast("Σφάλμα αποθήκευσης: " + e.message);
+      }
+    };
+
+    window.deleteSettlement = async (id) => {
+      try {
+        await deleteDoc(doc(db, "settlements", id));
+        showToast("Η εγγραφή διαγράφηκε.");
+      } catch (e) {
+        showToast("Σφάλμα διαγραφής.");
+      }
+    };
+
+    window.toggleMonthAccordion = (monthKey) => {
+      if (openMonths.has(monthKey)) openMonths.delete(monthKey);
+      else openMonths.add(monthKey);
+      renderFinanceView(allSettlements);
+    };
+
+    function formatGreekMonthLabel(monthKey) {
+      const months = ["Ιανουάριος", "Φεβρουάριος", "Μάρτιος", "Απρίλιος", "Μάιος", "Ιούνιος", "Ιούλιος", "Αύγουστος", "Σεπτέμβριος", "Οκτώβριος", "Νοέμβριος", "Δεκέμβριος"];
+      const [y, m] = String(monthKey || "").split("-");
+      const idx = parseInt(m, 10) - 1;
+      return (y && idx >= 0 && idx < 12) ? `${months[idx]} ${y}` : monthKey;
+    }
+
+    function renderFinanceView(records) {
+      document.getElementById("settlements-count").textContent = `${records.length} εγγραφές`;
+
+      const monthlyDocs = records.filter(r => r.type === "Optimus Μηνιαία");
+      const dapeepDocs = records.filter(r => r.type === "ΔΑΠΕΕΠ Ενίσχυση");
+      const baseDocs = monthlyDocs.length > 0 ? monthlyDocs : records;
+
+      const totalPaid = baseDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0) + dapeepDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0);
+      const totalMwh = baseDocs.reduce((a, r) => a + Number(r.mwh || 0), 0);
+      const totalFees = baseDocs.reduce((a, r) => a + Math.abs(Number(r.commission || 0)), 0);
+      const priced = baseDocs.filter(r => Number(r.avg_price) > 0);
+      const avgPrice = priced.length > 0 ? priced.reduce((a, r) => a + Number(r.avg_price), 0) / priced.length : 0;
+
+      document.getElementById("fin-total-paid").textContent = `${totalPaid.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      document.getElementById("fin-total-mwh").textContent = `${totalMwh.toFixed(3)} MWh`;
+      document.getElementById("fin-avg-price").textContent = `${avgPrice.toFixed(2)} €/MWh`;
+      document.getElementById("fin-total-fees").textContent = `${totalFees.toFixed(2)} €`;
+
+      const container = document.getElementById("settlements-accordion-container");
+      if (records.length === 0) {
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρημένες εκκαθαρίσεις.</div>`;
         return;
       }
 
-      const activePacs = allInvs.filter((i) => i.online && i.pac_kw > 1).map((i) => i.pac_kw);
-      const avgPac = activePacs.length ? activePacs.reduce((a, b) => a + b, 0) / activePacs.length : 0;
+      const grouped = {};
+      records.forEach(r => {
+        const key = r.month || "Άγνωστο";
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(r);
+      });
 
-      let alertMessages = [];
+      const sortedMonths = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+      if (openMonths.size === 0 && sortedMonths.length > 0) {
+        openMonths.add(sortedMonths[0]);
+      }
 
-      tbody.innerHTML = allInvs.map((inv, idx) => {
-        const hasDrop = avgPac > 5 && inv.online && inv.pac_kw < avgPac * 0.9;
-        if (hasDrop) {
-          alertMessages.push(`${inv.name || inv.sn}: ${inv.pac_kw} kW (Μ.Ο. ${avgPac.toFixed(1)} kW)`);
-        }
+      container.innerHTML = sortedMonths.map(monthKey => {
+        const items = grouped[monthKey];
+        const mDoc = items.find(i => i.type === "Optimus Μηνιαία");
+        const wDocs = items.filter(i => i.type === "Optimus Εβδομαδιαία");
+        const dDocs = items.filter(i => i.type === "ΔΑΠΕΕΠ Ενίσχυση");
+
+        const monthMwh = mDoc ? Number(mDoc.mwh || 0) : wDocs.reduce((s, i) => s + Number(i.mwh || 0), 0);
+        const monthPaid = (mDoc ? Number(mDoc.total_paid || 0) : wDocs.reduce((s, i) => s + Number(i.total_paid || 0), 0))
+                        + dDocs.reduce((s, i) => s + Number(i.total_paid || 0), 0);
+        const isOpen = openMonths.has(monthKey);
+
+        const rowsHtml = items.map(r => `
+          <tr class="hover:bg-slate-850/60 transition">
+            <td class="px-4 py-2.5 text-xs text-slate-300 font-medium">${r.period || r.month}</td>
+            <td class="px-4 py-2.5">
+              <span class="text-[11px] px-2 py-0.5 rounded-full ${r.type.includes("Μηνιαία") ? "bg-indigo-500/20 text-indigo-300" : (r.type.includes("ΔΑΠΕΕΠ") ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/15 text-sky-300")}">
+                ${r.type}
+              </span>
+            </td>
+            <td class="px-4 py-2.5 text-xs text-slate-400">${r.park || "-"}</td>
+            <td class="px-4 py-2.5 text-xs font-semibold text-white">${Number(r.mwh || 0).toFixed(3)}</td>
+            <td class="px-4 py-2.5 text-xs text-amber-400">${Number(r.avg_price || 0).toFixed(2)} €</td>
+            <td class="px-4 py-2.5 text-xs text-rose-400">${Number(r.commission || 0).toFixed(2)} €</td>
+            <td class="px-4 py-2.5 text-xs font-bold text-emerald-400">${Number(r.total_paid || 0).toFixed(2)} €</td>
+            <td class="px-4 py-2.5 text-right">
+              <button onclick="deleteSettlement('${r.id}')" class="text-slate-500 hover:text-red-400 text-xs cursor-pointer" title="Διαγραφή">✕</button>
+            </td>
+          </tr>
+        `).join("");
 
         return `
-          <tr class="hover:bg-slate-800/40 transition ${hasDrop ? 'bg-red-950/30' : ''}">
-            <td class="py-3 px-3 text-xs font-medium text-slate-300">${inv.park}</td>
-            <td class="py-3 px-3">
-              <div class="font-semibold text-white text-xs">${inv.name || `Inverter ${idx + 1}`}</div>
-              <div class="text-[11px] font-mono text-slate-400">${inv.sn || "-"}</div>
-            </td>
-            <td class="py-3 px-3">
-              ${inv.online
-                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400">● Online</span>`
-                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-400">○ Offline</span>`
-              }
-              ${hasDrop ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-400">Απόκλιση &gt;10%</span>` : ""}
-            </td>
-            <td class="py-3 px-3 text-right font-bold text-amber-400">${Number(inv.pac_kw || 0).toFixed(2)}</td>
-            <td class="py-3 px-3 text-right font-semibold text-emerald-400">${Number(inv.etoday_kwh || 0).toFixed(1)}</td>
-            <td class="py-3 px-3 text-right text-sky-400">${Number(inv.emonth_kwh || 0).toFixed(1)}</td>
-            <td class="py-3 px-3 text-right text-slate-300">${Number(inv.temp_c || 0).toFixed(1)} °C</td>
-          </tr>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <button onclick="toggleMonthAccordion('${monthKey}')" class="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-850/70 transition cursor-pointer text-left">
+              <div class="flex items-center gap-3">
+                <span class="text-slate-400 text-xs transition-transform ${isOpen ? "rotate-90" : ""}">▶</span>
+                <div>
+                  <span class="text-sm font-bold text-white">${formatGreekMonthLabel(monthKey)}</span>
+                  <span class="ml-2 text-xs text-slate-400">(${items.length} παραστατικά)</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-6">
+                <div class="text-right">
+                  <span class="text-[10px] text-slate-400 block uppercase">Ενέργεια</span>
+                  <strong class="text-xs sm:text-sm text-sky-400">${monthMwh.toFixed(3)} MWh</strong>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] text-slate-400 block uppercase">Σύνολο Πληρωμών</span>
+                  <strong class="text-xs sm:text-sm text-emerald-400">${monthPaid.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €</strong>
+                </div>
+              </div>
+            </button>
+            <div class="${isOpen ? "block" : "hidden"} border-t border-slate-800 overflow-x-auto bg-slate-950/40">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-850/80 text-slate-400 text-[11px] uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Περίοδος</th>
+                    <th class="px-4 py-2.5">Τύπος</th>
+                    <th class="px-4 py-2.5">Πάρκο</th>
+                    <th class="px-4 py-2.5">MWh</th>
+                    <th class="px-4 py-2.5">Τιμή</th>
+                    <th class="px-4 py-2.5">Προμήθεια</th>
+                    <th class="px-4 py-2.5">Πληρωτέο</th>
+                    <th class="px-4 py-2.5 text-right"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70">${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
         `;
       }).join("");
 
-      const banner = document.getElementById("alert-banner");
-      const nowHour = new Date().getHours();
-      const isDaylight = nowHour >= 8 && nowHour <= 17;
+      const chartGrouped = {};
+      baseDocs.forEach(r => {
+        if (!chartGrouped[r.month]) chartGrouped[r.month] = { paid: 0, mwh: 0 };
+        chartGrouped[r.month].paid += Number(r.total_paid || 0);
+        chartGrouped[r.month].mwh += Number(r.mwh || 0);
+      });
+      const labels = Object.keys(chartGrouped).sort();
+      const paidData = labels.map(k => +chartGrouped[k].paid.toFixed(2));
+      const mwhData = labels.map(k => +chartGrouped[k].mwh.toFixed(2));
 
-      if (isDaylight && solisData && solisData.online_inverters === 0) {
-        banner.classList.remove("hidden");
-        document.getElementById("alert-banner-title").textContent = "🚨 Πιθανή Διακοπή / Πτώση Ασφάλειας (Solis 500 kW)";
-        document.getElementById("alert-banner-msg").textContent = "Όλα τα inverters του πάρκου ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ εμφανίζονται Offline εν ώρα ηλιοφάνειας.";
-      } else if (alertMessages.length > 0) {
-        banner.classList.remove("hidden");
-        document.getElementById("alert-banner-title").textContent = "⚠️ Εντοπίστηκε απόκλιση ισχύος (>10%)";
-        document.getElementById("alert-banner-msg").textContent = alertMessages.join(" | ");
-      } else {
-        banner.classList.add("hidden");
-      }
+      const ctx = document.getElementById("financeChart");
+      if (financeChartInstance) financeChartInstance.destroy();
+      financeChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            { label: "Καθαρά Έσοδα (€)", data: paidData, backgroundColor: "#10b981", borderRadius: 6, yAxisID: "y" },
+            { label: "Παραγωγή (MWh)", data: mwhData, type: "line", borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.3, yAxisID: "y1" }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { position: "left", ticks: { color: "#10b981" }, grid: { color: "#1e293b" } },
+            y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
     }
 
-    function renderSettlements() {
-      const tbody = document.getElementById("settlements-tbody");
-      if (!settlementsList.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Δεν βρέθηκαν καταχωρημένα εκκαθαριστικά ακόμα.</td></tr>`;
-        return;
-      }
+    // --- SEND TECHNICAL REPORT TO INSTALLER (info@zillion.gr) ---
+    window.sendReportToInstaller = (isUrgent = false) => {
+      const s = latestSolisData || {};
+      const inverters = s.inverters || [];
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length
+        : 0;
 
-      tbody.innerHTML = settlementsList.map((s) => `
-        <tr class="hover:bg-slate-800/40 transition">
-          <td class="py-3 px-3 text-xs font-semibold text-white">${s.period || s.month || "-"}</td>
-          <td class="py-3 px-3 text-xs text-slate-300">${s.type || "-"}</td>
-          <td class="py-3 px-3 text-xs text-slate-300">${s.park || "-"}</td>
-          <td class="py-3 px-3 text-right text-xs text-sky-400 font-semibold">${Number(s.mwh || 0).toFixed(3)}</td>
-          <td class="py-3 px-3 text-right text-xs text-slate-300">${Number(s.avg_price || 0).toFixed(2)} €</td>
-          <td class="py-3 px-3 text-right text-xs text-slate-200">${Number(s.net_amount || 0).toFixed(2)} €</td>
-          <td class="py-3 px-3 text-right text-xs text-red-400">${Number(s.commission || 0).toFixed(2)} €</td>
-          <td class="py-3 px-3 text-right text-xs font-bold text-emerald-400">${Number(s.total_paid || 0).toFixed(2)} €</td>
-        </tr>
-      `).join("");
-    }
+      const invLines = inverters.map(i => {
+        const sfx = String(i.sn || "").slice(-3);
+        const z = INVERTER_ZONES[sfx] || { shortName: i.name, zoneName: "", location: "" };
+        const today = Number(i.etoday_kwh || 0);
+        const diffPct = avgToday > 10 ? ((today - avgToday) / avgToday) * 100 : 0;
+        const flag = !i.online ? " [OFFLINE]" : (diffPct <= -10 ? ` [ΑΠΟΚΛΙΣΗ ${diffPct.toFixed(1)}%]` : "");
+        return `• ${z.shortName} (${z.zoneName} - ${z.location})\n  SN: ${i.sn} | Κατάσταση: ${i.online ? "ONLINE" : "OFFLINE"}${flag}\n  Ισχύς: ${Number(i.pac_kw || 0).toFixed(2)} kW | Σήμερα: ${today.toFixed(1)} kWh (${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}% vs Μ.Ο.) | Θερμ.: ${Number(i.temp_c || 0).toFixed(1)}°C`;
+      }).join("\n\n");
 
-    window.switchTab = (tab) => {
-      const pView = document.getElementById("view-parks");
-      const sView = document.getElementById("view-settlements");
-      const pTab = document.getElementById("tab-parks");
-      const sTab = document.getElementById("tab-settlements");
+      const activeZone = INVERTER_ZONES[selectedInverterSuffix];
+      const subjectPrefix = isUrgent ? "🚨 ΕΠΕΙΓΟΝ ΣΦΑΛΜΑ Φ/Β" : "Τεχνική Αναφορά Φ/Β Πάρκου";
+      const subject = `${subjectPrefix} — KOUTSOKOSTAS STAVROS (Solis 500 kW • ΕΔΡΕΘ 17587)`;
 
-      if (tab === "parks") {
-        pView.classList.remove("hidden");
-        sView.classList.add("hidden");
-        pTab.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-500 text-amber-400 transition cursor-pointer whitespace-nowrap";
-        sTab.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer whitespace-nowrap";
-      } else {
-        pView.classList.add("hidden");
-        sView.classList.remove("hidden");
-        sTab.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-amber-500 text-amber-400 transition cursor-pointer whitespace-nowrap";
-        pTab.className = "px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition cursor-pointer whitespace-nowrap";
-      }
+      const body = `Γεια σας,\n\nΣας αποστέλλω τεχνική αναφορά κατάστασης για τον Φωτοβολταϊκό Σταθμό KOUTSOKOSTAS STAVROS (499,8 kWp - Plant ID: 105B60 - ΕΔΡΕΘ: 17587).\n\n` +
+        `Ώρα καταγραφής: ${new Date().toLocaleString("el-GR")}\n` +
+        `Ενεργά Inverters: ${s.online_inverters || 0}/${s.total_inverters || 5}\n` +
+        `Συνολική Ζωντανή Ισχύς: ${Number(s.total_pac_kw || 0).toFixed(2)} kW\n` +
+        `Σημερινή Παραγωγή: ${Number(s.total_etoday_kwh || 0).toFixed(1)} kWh\n` +
+        (activeZone ? `Επιλεγμένη Ζώνη Ελέγχου: ${activeZone.shortName} (SN: ${activeZone.fullSn} — ${activeZone.tablesDesc})\n` : "") +
+        `\n--- ΑΝΑΛΥΤΙΚΗ ΕΙΚΟΝΑ INVERTERS ---\n\n${invLines || "(Δεν υπάρχουν διαθέσιμα δεδομένα)"}\n\n` +
+        `Παρακαλώ για τον έλεγχό σας.\n\nΕυχαριστώ,\nΣταύρος Κουτσοκώστας\nKouVa Energy`;
+
+      const mailtoUrl = `mailto:info@zillion.gr?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+      showToast("📩 Ανοίγει έτοιμο email προς info@zillion.gr...");
     };
 
-    // Αποστολή Αναφοράς Προβλήματος στον Installer (info@zillion.gr)
-    window.sendReportToInstaller = (specificInvIdx = null) => {
-      const toEmail = "info@zillion.gr";
-      const sPac = solisData?.total_pac_kw || 0;
-      const sToday = solisData?.total_etoday_kwh || 0;
-      const sMonth = solisData?.total_emonth_kwh || 0;
-      const updated = document.getElementById("last-updated-text").textContent;
-      const invs = solisData?.inverters || [];
-
-      let focusText = "";
-      let subjectFocus = "Τεχνική Αναφορά / Έλεγχος Πάρκου";
-      if (specificInvIdx !== null && invs[specificInvIdx]) {
-        const target = invs[specificInvIdx];
-        subjectFocus = `Έλεγχος ${target.name || `INV ${specificInvIdx + 1}`} (SN: ${target.sn})`;
-        focusText = `\n>>> ΕΠΙΚΕΝΤΡΩΣΗ ΣΕ INVERTER <<<\n` +
-          `- Μονάδα: ${target.name || `INV ${specificInvIdx + 1}`} (SN: ${target.sn})\n` +
-          `- Κατάσταση: ${target.online ? "Online" : "OFFLINE"}\n` +
-          `- Ισχύς AC: ${Number(target.pac_kw || 0).toFixed(2)} kW | Σήμερα: ${Number(target.etoday_kwh || 0).toFixed(1)} kWh | Θερμ.: ${Number(target.temp_c || 0).toFixed(1)} °C\n`;
-      }
-
-      const invLines = invs.map((inv, idx) =>
-        `  • INV ${idx + 1} (${inv.sn || "-"}): ${inv.online ? "Online" : "OFFLINE"} | ${Number(inv.pac_kw || 0).toFixed(2)} kW | Σήμερα: ${Number(inv.etoday_kwh || 0).toFixed(1)} kWh | Θερμ.: ${Number(inv.temp_c || 0).toFixed(1)} °C`
+    window.copyReportForAI = () => {
+      const s = latestSolisData || {};
+      const invLines = (s.inverters || []).map(i =>
+        `  - ${i.name} (SN: ${i.sn}): ${i.online ? "ONLINE" : "OFFLINE"} | Ισχύς: ${i.pac_kw} kW | Σήμερα: ${i.etoday_kwh} kWh | Μήνας: ${(i.emonth_kwh / 1000).toFixed(2)} MWh | Θερμ: ${i.temp_c}°C`
       ).join("\n");
 
-      const alertTitle = !document.getElementById("alert-banner").classList.contains("hidden")
-        ? `\n⚠️ ΕΝΕΡΓΗ ΕΙΔΟΠΟΙΗΣΗ ΣΥΣΤΗΜΑΤΟΣ:\n${document.getElementById("alert-banner-title").textContent}\n${document.getElementById("alert-banner-msg").textContent}\n`
-        : "";
+      const report = `=== ΑΝΑΦΟΡΑ KOUVA ENERGY — SOLAR COMMAND CENTER ===
+Ημερομηνία/Ώρα: ${new Date().toLocaleString("el-GR")}
 
-      const subject = `[KouVa Energy] ${subjectFocus} — ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW)`;
-      const body =
-        `Καλησπέρα σας,\n\n` +
-        `Σας αποστέλλω αναφορά κατάστασης για τον Φ/Β Σταθμό ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW):\n` +
-        alertTitle +
-        focusText +
-        `\n--- ΣΥΝΟΠΤΙΚΑ ΣΤΟΙΧΕΙΑ ΠΑΡΚΟΥ ---\n` +
-        `- Τελευταία ενημέρωση: ${updated}\n` +
-        `- Συνολική Ισχύς (Live): ${sPac.toFixed(2)} kW\n` +
-        `- Σημερινή Παραγωγή: ${sToday.toFixed(1)} kWh\n` +
-        `- Μηνιαία Παραγωγή: ${(sMonth / 1000).toFixed(2)} MWh\n` +
-        `- Ενεργά Inverters: ${solisData?.online_inverters ?? 0} / ${solisData?.total_inverters ?? 5}\n\n` +
-        `--- ΑΝΑΛΥΣΗ ΑΝΑ INVERTER ---\n` +
-        `${invLines || "Δεν υπάρχουν διαθέσιμα δεδομένα inverters."}\n\n` +
-        `Παρακαλώ για τις ενέργειές σας.\n` +
-        `Ευχαριστώ,\nΚουτσοκώστας Σταύρος\nKouVa Energy`;
+1. ΠΑΡΚΟ: KOUTSOKOSTAS STAVROS (Solis 499,8 kWp - ΕΔΡΕΘ 17587)
+- Κατάσταση: ${s.online_inverters || 0}/${s.total_inverters || 5} Inverters Online
+- Ζωντανή Ισχύς: ${s.total_pac_kw || 0} kW
+- Σημερινή Παραγωγή: ${s.total_etoday_kwh || 0} kWh (~${((s.total_etoday_kwh || 0) * 0.07).toFixed(2)} €)
+- Μηνιαία Παραγωγή: ${((s.total_emonth_kwh || 0) / 1000).toFixed(2)} MWh (~${((s.total_emonth_kwh || 0) * 0.07).toFixed(2)} €)
+Αναλυτικά Inverters:
+${invLines || "  (Δεν υπάρχουν δεδομένα)"}
 
-      const mailtoUrl = `mailto:${toEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      window.location.href = mailtoUrl;
-      showToast("Άνοιγμα email αναφοράς προς info@zillion.gr...");
-    };
+2. ΠΑΡΚΟ: VAVOULIDIS GEORGIOS (Fronius Tauro 500 kWp)
+- Κατάσταση: Φάση 2 (Αναμονή σύνδεσης Ethernet)
 
-    window.copySummaryForAI = () => {
-      const sPac = solisData?.total_pac_kw || 0;
-      const sToday = solisData?.total_etoday_kwh || 0;
-      const sMonth = solisData?.total_emonth_kwh || 0;
-      const fPac = froniusData?.total_pac_kw || 0;
-      const fToday = froniusData?.total_etoday_kwh || 0;
-      const fMonth = froniusData?.total_emonth_kwh || 0;
+3. ΟΙΚΟΝΟΜΙΚΑ & ΕΚΚΑΘΑΡΙΣΕΙΣ (OPTIMUS / ΔΑΠΕΕΠ)
+- Σύνολο καταχωρημένων παραστατικών: ${allSettlements.length}
+- Καθαρά Εισπραχθέντα: ${document.getElementById("fin-total-paid").textContent}
+- Εκκαθαρισμένη Ενέργεια: ${document.getElementById("fin-total-mwh").textContent}
+- Μέση Τιμή Εκκαθάρισης: ${document.getElementById("fin-avg-price").textContent}
+==========================================`;
 
-      const summary = `📊 Αναφορά Φ/Β Πάρκων KouVa Energy (1 MW) — ${new Date().toLocaleString("el-GR")}\n` +
-        `1) ΚΟΥΤΣΟΚΩΣΤΑΣ ΣΤΑΥΡΟΣ (Solis 500 kW): Live ${sPac.toFixed(2)} kW | Σήμερα ${sToday.toFixed(1)} kWh | Μήνας ${(sMonth / 1000).toFixed(2)} MWh\n` +
-        `2) ΒΑΒΟΥΛΙΔΗΣ ΓΕΩΡΓΙΟΣ (Fronius 500 kW): Live ${fPac.toFixed(2)} kW | Σήμερα ${fToday.toFixed(1)} kWh | Μήνας ${(fMonth / 1000).toFixed(2)} MWh\n` +
-        `Σύνολο 1 MW: Live ${(sPac + fPac).toFixed(2)} kW | Σήμερα ${(sToday + fToday).toFixed(1)} kWh | Μήνας ${((sMonth + fMonth) / 1000).toFixed(2)} MWh`;
-
-      const el = document.createElement("textarea");
-      el.value = summary;
-      document.body.appendChild(el);
-      el.select();
+      const tempArea = document.createElement("textarea");
+      tempArea.value = report;
+      document.body.appendChild(tempArea);
+      tempArea.select();
       document.execCommand("copy");
-      document.body.removeChild(el);
-      showToast("Αντιγράφηκε η σύνοψη για AI!");
+      document.body.removeChild(tempArea);
+      showToast("✅ Η αναφορά αντιγράφηκε! Κάνε επικόλληση στο AI.");
     };
   </script>
 </body>
