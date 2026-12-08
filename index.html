@@ -105,6 +105,10 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button id="admin-logs-btn" onclick="openLoginLogsModal()"
+          class="hidden px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <span>👁️</span> Ιστορικό Εισόδων
+        </button>
         <button onclick="sendReportToInstaller()"
           class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
           <span>📩</span> Αναφορά στον Installer
@@ -119,6 +123,44 @@
         </button>
       </div>
     </header>
+
+    <!-- ADMIN-ONLY LOGIN LOGS MODAL -->
+    <div id="login-logs-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span>👁️</span> Στατιστικά & Ιστορικό Εισόδων Χρηστών
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Ορατό αποκλειστικά στον διαχειριστή (stavros84@gmail.com)</p>
+          </div>
+          <button onclick="closeLoginLogsModal()" class="text-slate-400 hover:text-white text-lg px-2 cursor-pointer">✕</button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4">
+          <!-- PER-USER SUMMARY CARDS -->
+          <div id="login-logs-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Φόρτωση στατιστικών...</div>
+          </div>
+
+          <!-- CHRONOLOGICAL LOG TABLE -->
+          <div class="border border-slate-800 rounded-xl overflow-hidden">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-850 text-slate-400 uppercase text-[11px]">
+                <tr>
+                  <th class="px-4 py-2.5">Χρήστης (Email)</th>
+                  <th class="px-4 py-2.5">Ημερομηνία & Ώρα</th>
+                  <th class="px-4 py-2.5">Συσκευή</th>
+                </tr>
+              </thead>
+              <tbody id="login-logs-tbody" class="divide-y divide-slate-800 bg-slate-950/40">
+                <tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">Δεν υπάρχουν καταγραφές ακόμα.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- TOAST MESSAGE -->
     <div id="toast-box" class="hidden fixed bottom-5 right-5 z-50 bg-slate-800 border border-slate-700 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl"></div>
@@ -536,7 +578,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, collection, onSnapshot, addDoc, deleteDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, doc, collection, onSnapshot, addDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBI65-oTr2pbSEJr5mL95hQv4D2KAWmWw8",
@@ -551,8 +593,10 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
+    const ADMIN_EMAIL = "stavros84@gmail.com";
     let latestSolisData = null;
     let allSettlements = [];
+    let loginLogsList = [];
     let pendingParsedRecord = null;
     let financeChartInstance = null;
     let solisHistoryChartInstance = null;
@@ -692,7 +736,14 @@
     if (isPreviewEnv) {
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("dashboard-screen").classList.remove("hidden");
+      document.getElementById("admin-logs-btn").classList.remove("hidden");
       document.getElementById("last-updated-text").textContent = "Preview Mode • Κάτοψη & Inverters";
+      loginLogsList = [
+        { email: "info@zillion.gr", timestamp: new Date(Date.now() - 1800000).toISOString(), device: "Κινητό (iPhone)" },
+        { email: "vavoulidis@example.gr", timestamp: new Date(Date.now() - 14400000).toISOString(), device: "Κινητό (Android)" },
+        { email: "stavros84@gmail.com", timestamp: new Date().toISOString(), device: "Υπολογιστής (Mac)" }
+      ];
+      renderLoginLogsUI();
       latestSolisData = {
         online_inverters: 5,
         total_inverters: 5,
@@ -733,12 +784,41 @@
       renderInteractiveSiteMap();
     }
 
+    async function recordUserLogin(user) {
+      try {
+        const email = (user.email || "").toLowerCase();
+        if (!email) return;
+        const sessionKey = `logged_in_${email}`;
+        if (sessionStorage.getItem(sessionKey)) return;
+        sessionStorage.setItem(sessionKey, "1");
+
+        const ua = navigator.userAgent || "";
+        const device = /iPhone|iPad/i.test(ua) ? "Κινητό (iPhone/iPad)"
+          : (/Android/i.test(ua) ? "Κινητό (Android)"
+          : (/Mac/i.test(ua) ? "Υπολογιστής (Mac)" : "Υπολογιστής (Windows/PC)"));
+
+        await addDoc(collection(db, "login_logs"), {
+          email,
+          uid: user.uid,
+          timestamp: new Date().toISOString(),
+          device
+        });
+      } catch (e) {
+        console.warn("Δεν καταγράφηκε το login log:", e);
+      }
+    }
+
     onAuthStateChanged(auth, (user) => {
       if (isPreviewEnv) return;
       if (user) {
         document.getElementById("auth-screen").classList.add("hidden");
         document.getElementById("dashboard-screen").classList.remove("hidden");
-        startRealtimeListeners();
+        recordUserLogin(user);
+
+        const isAdmin = (user.email || "").toLowerCase() === ADMIN_EMAIL;
+        document.getElementById("admin-logs-btn").classList.toggle("hidden", !isAdmin);
+
+        startRealtimeListeners(isAdmin);
       } else {
         document.getElementById("auth-screen").classList.remove("hidden");
         document.getElementById("dashboard-screen").classList.add("hidden");
@@ -752,6 +832,7 @@
       const errBox = document.getElementById("login-error");
       errBox.classList.add("hidden");
       try {
+        sessionStorage.removeItem(`logged_in_${email.toLowerCase()}`);
         await signInWithEmailAndPassword(auth, email, pass);
       } catch (err) {
         errBox.textContent = "Λάθος email ή κωδικός πρόσβασης.";
@@ -766,9 +847,65 @@
         showToast("Αποσυνδεθήκατε.");
         return;
       }
+      if (auth.currentUser?.email) {
+        sessionStorage.removeItem(`logged_in_${auth.currentUser.email.toLowerCase()}`);
+      }
       await signOut(auth);
       showToast("Αποσυνδεθήκατε με επιτυχία.");
     };
+
+    window.openLoginLogsModal = () => {
+      document.getElementById("login-logs-modal").classList.remove("hidden");
+      renderLoginLogsUI();
+    };
+
+    window.closeLoginLogsModal = () => {
+      document.getElementById("login-logs-modal").classList.add("hidden");
+    };
+
+    function renderLoginLogsUI() {
+      const summaryEl = document.getElementById("login-logs-summary");
+      const tbodyEl = document.getElementById("login-logs-tbody");
+      if (!summaryEl || !tbodyEl) return;
+
+      if (loginLogsList.length === 0) {
+        summaryEl.innerHTML = `<div class="col-span-3 bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Δεν έχουν καταγραφεί είσοδοι ακόμα.</div>`;
+        tbodyEl.innerHTML = `<tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">Καμία καταγραφή.</td></tr>`;
+        return;
+      }
+
+      const byUser = {};
+      loginLogsList.forEach(item => {
+        const em = item.email || "Άγνωστο";
+        if (!byUser[em]) byUser[em] = { count: 0, last: item.timestamp };
+        byUser[em].count += 1;
+        if (item.timestamp > byUser[em].last) byUser[em].last = item.timestamp;
+      });
+
+      summaryEl.innerHTML = Object.entries(byUser).map(([email, stat]) => {
+        const lastStr = stat.last ? new Date(stat.last).toLocaleString("el-GR") : "-";
+        const isMe = email === ADMIN_EMAIL;
+        return `
+          <div class="bg-slate-850 border ${isMe ? "border-slate-700" : "border-sky-500/40"} rounded-xl p-3.5">
+            <div class="text-[11px] font-mono ${isMe ? "text-slate-300" : "text-sky-300"} truncate" title="${email}">${email}</div>
+            <div class="text-xl font-extrabold text-white mt-1">${stat.count} <span class="text-xs font-normal text-slate-400">φορές</span></div>
+            <div class="text-[10px] text-slate-400 mt-1">Τελευταία: ${lastStr}</div>
+          </div>
+        `;
+      }).join("");
+
+      tbodyEl.innerHTML = loginLogsList.map(log => {
+        const dtStr = log.timestamp ? new Date(log.timestamp).toLocaleString("el-GR") : "-";
+        const isMe = (log.email || "") === ADMIN_EMAIL;
+        return `
+          <tr class="hover:bg-slate-850/60">
+            <td class="px-4 py-2.5 font-mono ${isMe ? "text-slate-300" : "text-sky-300 font-semibold"}">${log.email}</td>
+            <td class="px-4 py-2.5 text-slate-300">${dtStr}</td>
+            <td class="px-4 py-2.5 text-slate-400">${log.device || "-"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
 
     window.switchTab = (tab) => {
       document.getElementById("view-parks").classList.toggle("hidden", tab !== "parks");
@@ -783,7 +920,7 @@
         : "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer";
     };
 
-    function startRealtimeListeners() {
+    function startRealtimeListeners(isAdmin = false) {
       onSnapshot(doc(db, "parks", "solis_500kw"), (snap) => {
         if (!snap.exists()) return;
         latestSolisData = snap.data();
@@ -797,6 +934,14 @@
         allSettlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderFinanceView(allSettlements);
       });
+
+      if (isAdmin) {
+        const logsQuery = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(50));
+        onSnapshot(logsQuery, (snap) => {
+          loginLogsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          renderLoginLogsUI();
+        });
+      }
     }
 
     function renderSolisDashboard(data) {
