@@ -63,12 +63,12 @@
       <form id="login-form" class="space-y-4">
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Email Διαχειριστή</label>
-          <input type="email" id="login-email" required placeholder="email@example.com"
+          <input type="email" id="login-email" required placeholder="email@example.com" autocomplete="username"
             class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Κωδικός Πρόσβασης</label>
-          <input type="password" id="login-password" required placeholder="••••••••"
+          <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password"
             class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500" />
         </div>
         <div id="login-error" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-2.5"></div>
@@ -104,14 +104,18 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="sendReportToInstaller()"
+          class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <span>📩</span> Αναφορά στον Installer
+        </button>
         <button id="copy-ai-btn" onclick="copyReportForAI()"
           class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-sm">
           <span>🤖</span> Αντιγραφή για AI
         </button>
         <button onclick="logoutUser()"
-          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer">
-          Έξοδος
+          class="px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+          <span>🚪</span> Logout
         </button>
       </div>
     </header>
@@ -119,15 +123,19 @@
     <!-- TOAST MESSAGE -->
     <div id="toast-box" class="hidden fixed bottom-5 right-5 z-50 bg-slate-800 border border-slate-700 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl"></div>
 
-    <!-- OUTAGE ALERT BANNER -->
-    <div id="outage-banner" class="hidden bg-red-950/80 border border-red-500/60 rounded-2xl p-4 flex items-center justify-between gap-4">
+    <!-- OUTAGE / FAULT ALERT BANNER -->
+    <div id="outage-banner" class="hidden bg-red-950/85 border border-red-500/60 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <span class="text-2xl">🚨</span>
         <div>
-          <h3 class="text-sm font-bold text-red-200">ΠΡΟΣΟΧΗ: Πιθανή Διακοπή Ρεύματος / Πτώση Ασφάλειας (KOUTSOKOSTAS STAVROS)</h3>
-          <p class="text-xs text-red-300/90">Και τα 5 ενεργά inverters εμφανίζονται Offline εν ώρα ηλιοφάνειας. Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ.</p>
+          <h3 id="outage-banner-title" class="text-sm font-bold text-red-200">ΠΡΟΣΟΧΗ: Εντοπίστηκε Σφάλμα / Πιθανή Διακοπή (KOUTSOKOSTAS STAVROS)</h3>
+          <p id="outage-banner-desc" class="text-xs text-red-300/90">Και τα 5 ενεργά inverters εμφανίζονται Offline εν ώρα ηλιοφάνειας. Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ.</p>
         </div>
       </div>
+      <button onclick="sendReportToInstaller(true)"
+        class="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-md shrink-0">
+        <span>📩</span> Αποστολή Αναφοράς στον Installer (info@zillion.gr)
+      </button>
     </div>
 
     <!-- TOP KPI CARDS -->
@@ -367,6 +375,11 @@
                 <p class="text-[10px] text-slate-500 uppercase font-semibold mb-1.5">Γρήγορη Επιλογή Inverter:</p>
                 <div id="insp-quick-pills" class="flex flex-wrap gap-1.5"></div>
               </div>
+
+              <button onclick="sendReportToInstaller()"
+                class="w-full py-2 rounded-xl bg-slate-850 hover:bg-slate-800 text-amber-300 border border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <span>📩</span> Αποστολή Αναφοράς στον Installer (info@zillion.gr)
+              </button>
             </div>
           </div>
         </div>
@@ -746,7 +759,16 @@
       }
     });
 
-    window.logoutUser = () => signOut(auth);
+    window.logoutUser = async () => {
+      if (isPreviewEnv) {
+        document.getElementById("dashboard-screen").classList.add("hidden");
+        document.getElementById("auth-screen").classList.remove("hidden");
+        showToast("Αποσυνδεθήκατε.");
+        return;
+      }
+      await signOut(auth);
+      showToast("Αποσυνδεθήκατε με επιτυχία.");
+    };
 
     window.switchTab = (tab) => {
       document.getElementById("view-parks").classList.toggle("hidden", tab !== "parks");
@@ -803,19 +825,40 @@
 
       const statusBadge = document.getElementById("solis-status-badge");
       const outageBanner = document.getElementById("outage-banner");
+      const outageTitle = document.getElementById("outage-banner-title");
+      const outageDesc = document.getElementById("outage-banner-desc");
+
+      const inverters = data.inverters || [];
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length
+        : 0;
+      const underperformingInvs = inverters.filter(i => {
+        const diffPct = avgToday > 10 ? ((Number(i.etoday_kwh || 0) - avgToday) / avgToday) * 100 : 0;
+        return diffPct <= -10;
+      });
 
       if (online === 0 && totalInv > 0 && !isNightTime) {
         statusBadge.textContent = "Offline (0/5)";
         statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+        outageTitle.textContent = "ΠΡΟΣΟΧΗ: Πιθανή Διακοπή Ρεύματος / Πτώση Ασφάλειας (KOUTSOKOSTAS STAVROS)";
+        outageDesc.textContent = "Και τα 5 ενεργά inverters εμφανίζονται Offline εν ώρα ηλιοφάνειας. Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ.";
         outageBanner.classList.remove("hidden");
       } else if (online < totalInv && isNightTime) {
         statusBadge.textContent = `🌙 Νυχτερινή Αναμονή (${online}/${totalInv})`;
         statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-medium";
         outageBanner.classList.add("hidden");
       } else if (online < totalInv) {
-        statusBadge.textContent = `Μερική Σύνδεση (${online}/${totalInv})`;
-        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-medium";
-        outageBanner.classList.add("hidden");
+        statusBadge.textContent = `⚠️ Σφάλμα Inverter (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+        outageTitle.textContent = `ΠΡΟΣΟΧΗ: ${totalInv - online} Inverter εκτός λειτουργίας (KOUTSOKOSTAS STAVROS)`;
+        outageDesc.textContent = "Εντοπίστηκε απώλεια επικοινωνίας/παραγωγής σε inverter εν ώρα λειτουργίας. Στείλτε αναφορά στον εγκαταστάτη.";
+        outageBanner.classList.remove("hidden");
+      } else if (underperformingInvs.length > 0) {
+        statusBadge.textContent = `⚠️ Απόκλιση Απόδοσης (${online}/${totalInv})`;
+        statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-medium";
+        outageTitle.textContent = "ΠΡΟΣΟΧΗ: Εντοπίστηκε Μειωμένη Απόδοση σε Inverter / String";
+        outageDesc.textContent = `Απόκλιση άνω του 10% από τον μέσο όρο. Ελέγξτε τα strings ή στείλτε αναφορά στο info@zillion.gr.`;
+        outageBanner.classList.remove("hidden");
       } else {
         statusBadge.textContent = `Online (${online}/${totalInv})`;
         statusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium";
@@ -823,13 +866,10 @@
       }
 
       const tbody = document.getElementById("solis-inverters-body");
-      const inverters = data.inverters || [];
       if (inverters.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-6 text-center text-slate-500">Δεν βρέθηκαν καταγεγραμμένα inverters.</td></tr>`;
         return;
       }
-
-      const avgToday = inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length;
 
       tbody.innerHTML = inverters.map(inv => {
         const snStr = String(inv.sn || "");
@@ -1034,7 +1074,6 @@
       if (gridKwEl) gridKwEl.textContent = `${totalPac.toFixed(1)} kW`;
 
       if (totalPac > 0.2) {
-        // Όσο πιο πολλά kW παράγει, τόσο πιο γρήγορη η ροή (από 2.2s στα χαμηλά έως 0.35s στο peak)
         const speedSec = Math.max(0.35, Math.min(2.2, 2.2 - (totalPac / 500) * 1.85)).toFixed(2) + "s";
         flowLines.forEach(id => {
           const el = document.getElementById(id);
@@ -1517,6 +1556,41 @@
         }
       });
     }
+
+    // --- SEND TECHNICAL REPORT TO INSTALLER (info@zillion.gr) ---
+    window.sendReportToInstaller = (isUrgent = false) => {
+      const s = latestSolisData || {};
+      const inverters = s.inverters || [];
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length
+        : 0;
+
+      const invLines = inverters.map(i => {
+        const sfx = String(i.sn || "").slice(-3);
+        const z = INVERTER_ZONES[sfx] || { shortName: i.name, zoneName: "", location: "" };
+        const today = Number(i.etoday_kwh || 0);
+        const diffPct = avgToday > 10 ? ((today - avgToday) / avgToday) * 100 : 0;
+        const flag = !i.online ? " [OFFLINE]" : (diffPct <= -10 ? ` [ΑΠΟΚΛΙΣΗ ${diffPct.toFixed(1)}%]` : "");
+        return `• ${z.shortName} (${z.zoneName} - ${z.location})\n  SN: ${i.sn} | Κατάσταση: ${i.online ? "ONLINE" : "OFFLINE"}${flag}\n  Ισχύς: ${Number(i.pac_kw || 0).toFixed(2)} kW | Σήμερα: ${today.toFixed(1)} kWh (${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}% vs Μ.Ο.) | Θερμ.: ${Number(i.temp_c || 0).toFixed(1)}°C`;
+      }).join("\n\n");
+
+      const activeZone = INVERTER_ZONES[selectedInverterSuffix];
+      const subjectPrefix = isUrgent ? "🚨 ΕΠΕΙΓΟΝ ΣΦΑΛΜΑ Φ/Β" : "Τεχνική Αναφορά Φ/Β Πάρκου";
+      const subject = `${subjectPrefix} — KOUTSOKOSTAS STAVROS (Solis 500 kW • ΕΔΡΕΘ 17587)`;
+
+      const body = `Γεια σας,\n\nΣας αποστέλλω τεχνική αναφορά κατάστασης για τον Φωτοβολταϊκό Σταθμό KOUTSOKOSTAS STAVROS (499,8 kWp - Plant ID: 105B60 - ΕΔΡΕΘ: 17587).\n\n` +
+        `Ώρα καταγραφής: ${new Date().toLocaleString("el-GR")}\n` +
+        `Ενεργά Inverters: ${s.online_inverters || 0}/${s.total_inverters || 5}\n` +
+        `Συνολική Ζωντανή Ισχύς: ${Number(s.total_pac_kw || 0).toFixed(2)} kW\n` +
+        `Σημερινή Παραγωγή: ${Number(s.total_etoday_kwh || 0).toFixed(1)} kWh\n` +
+        (activeZone ? `Επιλεγμένη Ζώνη Ελέγχου: ${activeZone.shortName} (SN: ${activeZone.fullSn} — ${activeZone.tablesDesc})\n` : "") +
+        `\n--- ΑΝΑΛΥΤΙΚΗ ΕΙΚΟΝΑ INVERTERS ---\n\n${invLines || "(Δεν υπάρχουν διαθέσιμα δεδομένα)"}\n\n` +
+        `Παρακαλώ για τον έλεγχό σας.\n\nΕυχαριστώ,\nΣταύρος Κουτσοκώστας\nKouVa Energy`;
+
+      const mailtoUrl = `mailto:info@zillion.gr?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+      showToast("📩 Ανοίγει έτοιμο email προς info@zillion.gr...");
+    };
 
     window.copyReportForAI = () => {
       const s = latestSolisData || {};
