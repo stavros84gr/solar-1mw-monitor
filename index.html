@@ -501,6 +501,73 @@
     <!-- TAB 2: FINANCE & SETTLEMENTS (OPTIMUS & DAPEEP) -->
     <div id="view-finance" class="hidden space-y-6">
 
+      <!-- VISUAL PORTFOLIO SELECTOR CARDS (EXECUTIVE STYLE) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- CARD 1: ALL PORTFOLIO -->
+        <button onclick="setFinanceParkFilter('all')" id="fin-card-all"
+          class="text-left p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-500/10 transition-all cursor-pointer relative overflow-hidden group">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <span>⚡</span> Σύνολο KouVa
+            </span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">1.000 kWp</span>
+          </div>
+          <div class="mt-2.5 flex items-baseline justify-between">
+            <strong id="card-all-eur" class="text-xl font-extrabold text-white">0,00 €</strong>
+            <span id="card-all-mwh" class="text-xs font-semibold text-amber-300/90">0.0 MWh</span>
+          </div>
+          <!-- Split Ratio Bar -->
+          <div class="mt-3">
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden flex">
+              <div id="split-bar-kouts" class="bg-emerald-400 h-full transition-all duration-500" style="width: 50%"></div>
+              <div id="split-bar-vav" class="bg-sky-400 h-full transition-all duration-500" style="width: 50%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span id="split-lbl-kouts" class="text-emerald-400/90">Solis: 50%</span>
+              <span id="split-lbl-vav" class="text-sky-400/90">Fronius: 50%</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- CARD 2: KOUTSOKOSTAS STAVROS -->
+        <button onclick="setFinanceParkFilter('koutsokostas')" id="fin-card-koutsokostas"
+          class="text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition-all cursor-pointer relative overflow-hidden">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span>☀️</span> Κουτσοκώστας Σταύρος
+            </span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Solis • 17587</span>
+          </div>
+          <div class="mt-2.5 flex items-baseline justify-between">
+            <strong id="card-kouts-eur" class="text-xl font-extrabold text-white">0,00 €</strong>
+            <span id="card-kouts-mwh" class="text-xs font-semibold text-emerald-400">0.0 MWh</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2.5 flex items-center justify-between">
+            <span>Εγκατεστημένη: 499,8 kWp</span>
+            <span id="card-kouts-share" class="font-semibold text-emerald-300">0% χαρτοφυλακίου</span>
+          </p>
+        </button>
+
+        <!-- CARD 3: VAVOULIDIS GEORGIOS -->
+        <button onclick="setFinanceParkFilter('vavoulidis')" id="fin-card-vavoulidis"
+          class="text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/50 transition-all cursor-pointer relative overflow-hidden">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+              <span>🔷</span> Βαβουλίδης Γεώργιος
+            </span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">Fronius • 22271</span>
+          </div>
+          <div class="mt-2.5 flex items-baseline justify-between">
+            <strong id="card-vav-eur" class="text-xl font-extrabold text-white">0,00 €</strong>
+            <span id="card-vav-mwh" class="text-xs font-semibold text-sky-400">0.0 MWh</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2.5 flex items-center justify-between">
+            <span>Εγκατεστημένη: 500,0 kWp</span>
+            <span id="card-vav-share" class="font-semibold text-sky-300">0% χαρτοφυλακίου</span>
+          </p>
+        </button>
+      </div>
+
       <!-- FINANCIAL KPI SUMMARY -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
@@ -631,6 +698,7 @@
     let siteMapMode = "cad";
     let photoRealEnabled = false;
     let selectedInverterSuffix = "007";
+    let financeParkFilter = "all";
     const openMonths = new Set();
 
     // --- ΑΚΡΙΒΗΣ ΧΑΡΤΟΓΡΑΦΗΣΗ ΤΩΝ 5 INVERTERS & 29 ΤΡΑΠΕΖΙΩΝ ΑΠΟ ΤΟ ΣΧΕΔΙΑΓΡΑΜΜΑ ---
@@ -802,6 +870,15 @@
       renderSolisDashboard(latestSolisData);
       renderSolisHistoryChart();
       renderInteractiveSiteMap();
+
+      // Demo εκκαθαρίσεις και για τα 2 πάρκα στο Preview ώστε να δοκιμάσεις το φίλτρο
+      allSettlements = [
+        { id: "p1", month: "2026-11", period: "01/11-30/11/2026", type: "Optimus Μηνιαία", park: "KOUTSOKOSTAS STAVROS (Solis)", mwh: 26.700, avg_price: 132.80, commission: -12.40, total_paid: 3532.74 },
+        { id: "p2", month: "2026-11", period: "01/11-30/11/2026", type: "Optimus Μηνιαία", park: "VAVOULIDIS GEORGIOS (Fronius)", mwh: 25.920, avg_price: 132.80, commission: -12.05, total_paid: 3430.12 },
+        { id: "p3", month: "2026-10", period: "01/10-31/10/2026", type: "Optimus Μηνιαία", park: "KOUTSOKOSTAS STAVROS (Solis)", mwh: 40.800, avg_price: 108.50, commission: -18.90, total_paid: 4407.90 },
+        { id: "p4", month: "2026-10", period: "01/10-31/10/2026", type: "Optimus Μηνιαία", park: "VAVOULIDIS GEORGIOS (Fronius)", mwh: 39.650, avg_price: 108.50, commission: -18.40, total_paid: 4283.62 }
+      ];
+      renderFinanceView(allSettlements);
     }
 
     async function recordUserLogin(user) {
@@ -1815,6 +1892,36 @@
       renderFinanceView(allSettlements);
     };
 
+    window.setFinanceParkFilter = (filterKey) => {
+      financeParkFilter = filterKey;
+      openMonths.clear();
+
+      const activeClasses = {
+        all: "text-left p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-500/10 transition-all cursor-pointer relative overflow-hidden",
+        koutsokostas: "text-left p-4 rounded-2xl bg-gradient-to-br from-emerald-500/15 via-slate-900 to-slate-900 border-2 border-emerald-500 shadow-lg shadow-emerald-500/10 transition-all cursor-pointer relative overflow-hidden",
+        vavoulidis: "text-left p-4 rounded-2xl bg-gradient-to-br from-sky-500/15 via-slate-900 to-slate-900 border-2 border-sky-500 shadow-lg shadow-sky-500/10 transition-all cursor-pointer relative overflow-hidden"
+      };
+      const inactiveClass = "text-left p-4 rounded-2xl bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100 transition-all cursor-pointer relative overflow-hidden";
+
+      ["all", "koutsokostas", "vavoulidis"].forEach(k => {
+        const card = document.getElementById(`fin-card-${k}`);
+        if (card) card.className = (k === filterKey) ? activeClasses[k] : inactiveClass;
+      });
+
+      renderFinanceView(allSettlements);
+    };
+
+    function computeParkFinancialStats(recs) {
+      const mDocs = recs.filter(r => r.type === "Optimus Μηνιαία");
+      const wDocs = recs.filter(r => r.type === "Optimus Εβδομαδιαία");
+      const dDocs = recs.filter(r => r.type === "ΔΑΠΕΕΠ Ενίσχυση");
+      const mpSet = new Set(mDocs.map(r => `${r.month}__${r.park || ""}`));
+      const base = [...mDocs, ...wDocs.filter(r => !mpSet.has(`${r.month}__${r.park || ""}`))];
+      const paid = base.reduce((a, r) => a + Number(r.total_paid || 0), 0) + dDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0);
+      const mwh = base.reduce((a, r) => a + Number(r.mwh || 0), 0);
+      return { paid, mwh, base };
+    }
+
     function formatGreekMonthLabel(monthKey) {
       const months = ["Ιανουάριος", "Φεβρουάριος", "Μάρτιος", "Απρίλιος", "Μάιος", "Ιούνιος", "Ιούλιος", "Αύγουστος", "Σεπτέμβριος", "Οκτώβριος", "Νοέμβριος", "Δεκέμβριος"];
       const [y, m] = String(monthKey || "").split("-");
@@ -1822,15 +1929,54 @@
       return (y && idx >= 0 && idx < 12) ? `${months[idx]} ${y}` : monthKey;
     }
 
-    function renderFinanceView(records) {
+    function renderFinanceView(allRecords) {
+      // Υπολογισμός σύνοψης για τις 3 οπτικές κάρτες χαρτοφυλακίου
+      const koutsRecords = allRecords.filter(r => {
+        const p = String(r.park || "").toUpperCase();
+        return p.includes("KOUTSOKOSTAS") || p.includes("SOLIS");
+      });
+      const vavRecords = allRecords.filter(r => {
+        const p = String(r.park || "").toUpperCase();
+        return p.includes("VAVOULIDIS") || p.includes("FRONIUS");
+      });
+
+      const allStats = computeParkFinancialStats(allRecords);
+      const koutsStats = computeParkFinancialStats(koutsRecords);
+      const vavStats = computeParkFinancialStats(vavRecords);
+
+      const kPct = allStats.paid > 0 ? Math.round((koutsStats.paid / allStats.paid) * 100) : 50;
+      const vPct = allStats.paid > 0 ? (100 - kPct) : 50;
+
+      const fmtEur = (n) => `${n.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+      if (document.getElementById("card-all-eur")) {
+        document.getElementById("card-all-eur").textContent = fmtEur(allStats.paid);
+        document.getElementById("card-all-mwh").textContent = `${allStats.mwh.toFixed(1)} MWh`;
+        document.getElementById("split-bar-kouts").style.width = `${kPct}%`;
+        document.getElementById("split-bar-vav").style.width = `${vPct}%`;
+        document.getElementById("split-lbl-kouts").textContent = `Solis: ${kPct}%`;
+        document.getElementById("split-lbl-vav").textContent = `Fronius: ${vPct}%`;
+
+        document.getElementById("card-kouts-eur").textContent = fmtEur(koutsStats.paid);
+        document.getElementById("card-kouts-mwh").textContent = `${koutsStats.mwh.toFixed(1)} MWh`;
+        document.getElementById("card-kouts-share").textContent = `${kPct}% χαρτοφυλακίου`;
+
+        document.getElementById("card-vav-eur").textContent = fmtEur(vavStats.paid);
+        document.getElementById("card-vav-mwh").textContent = `${vavStats.mwh.toFixed(1)} MWh`;
+        document.getElementById("card-vav-share").textContent = `${vPct}% χαρτοφυλακίου`;
+      }
+
+      const records = financeParkFilter === "koutsokostas"
+        ? koutsRecords
+        : (financeParkFilter === "vavoulidis" ? vavRecords : allRecords);
+
       document.getElementById("settlements-count").textContent = `${records.length} εγγραφές`;
 
       const monthlyDocs = records.filter(r => r.type === "Optimus Μηνιαία");
       const weeklyDocs = records.filter(r => r.type === "Optimus Εβδομαδιαία");
       const dapeepDocs = records.filter(r => r.type === "ΔΑΠΕΕΠ Ενίσχυση");
 
-      const monthsWithMonthly = new Set(monthlyDocs.map(r => r.month));
-      const fallbackWeeklyDocs = weeklyDocs.filter(r => !monthsWithMonthly.has(r.month));
+      const monthParkWithMonthly = new Set(monthlyDocs.map(r => `${r.month}__${r.park || ""}`));
+      const fallbackWeeklyDocs = weeklyDocs.filter(r => !monthParkWithMonthly.has(`${r.month}__${r.park || ""}`));
       const baseDocs = [...monthlyDocs, ...fallbackWeeklyDocs];
 
       const totalPaid = baseDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0) + dapeepDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0);
@@ -1846,7 +1992,7 @@
 
       const container = document.getElementById("settlements-accordion-container");
       if (records.length === 0) {
-        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρημένες εκκαθαρίσεις.</div>`;
+        container.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">Δεν υπάρχουν καταχωρημένες εκκαθαρίσεις για αυτή την επιλογή.</div>`;
         return;
       }
 
@@ -1864,12 +2010,16 @@
 
       container.innerHTML = sortedMonths.map(monthKey => {
         const items = grouped[monthKey];
-        const mDoc = items.find(i => i.type === "Optimus Μηνιαία");
+        const mDocs = items.filter(i => i.type === "Optimus Μηνιαία");
         const wDocs = items.filter(i => i.type === "Optimus Εβδομαδιαία");
         const dDocs = items.filter(i => i.type === "ΔΑΠΕΕΠ Ενίσχυση");
 
-        const monthMwh = mDoc ? Number(mDoc.mwh || 0) : wDocs.reduce((s, i) => s + Number(i.mwh || 0), 0);
-        const monthPaid = (mDoc ? Number(mDoc.total_paid || 0) : wDocs.reduce((s, i) => s + Number(i.total_paid || 0), 0))
+        const parksWithM = new Set(mDocs.map(i => i.park || ""));
+        const wFallback = wDocs.filter(i => !parksWithM.has(i.park || ""));
+        const monthBase = [...mDocs, ...wFallback];
+
+        const monthMwh = monthBase.reduce((s, i) => s + Number(i.mwh || 0), 0);
+        const monthPaid = monthBase.reduce((s, i) => s + Number(i.total_paid || 0), 0)
                         + dDocs.reduce((s, i) => s + Number(i.total_paid || 0), 0);
         const isOpen = openMonths.has(monthKey);
 
@@ -1880,6 +2030,11 @@
           else if (r.type.includes("Πληρωμής")) badgeClass = "bg-amber-500/15 text-amber-300";
           else if (r.type.includes("Τιμολ.")) badgeClass = "bg-rose-500/15 text-rose-300";
 
+          const isKouts = String(r.park || "").toUpperCase().includes("KOUTSOKOSTAS");
+          const parkBadge = isKouts
+            ? `<span class="inline-flex items-center gap-1 text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Κουτσοκώστας</span>`
+            : `<span class="inline-flex items-center gap-1 text-sky-300"><span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>Βαβουλίδης</span>`;
+
           return `
             <tr class="hover:bg-slate-850/60 transition">
               <td class="px-4 py-2.5 text-xs text-slate-300 font-medium">${r.period || r.month}</td>
@@ -1888,7 +2043,7 @@
                   ${r.type}
                 </span>
               </td>
-              <td class="px-4 py-2.5 text-xs text-slate-400">${r.park || "-"}</td>
+              <td class="px-4 py-2.5 text-xs">${parkBadge}</td>
               <td class="px-4 py-2.5 text-xs font-semibold text-white">${Number(r.mwh || 0).toFixed(3)}</td>
               <td class="px-4 py-2.5 text-xs text-amber-400">${Number(r.avg_price || 0).toFixed(2)} €</td>
               <td class="px-4 py-2.5 text-xs text-rose-400">${Number(r.commission || 0).toFixed(2)} €</td>
@@ -1944,32 +2099,42 @@
 
       const chartGrouped = {};
       baseDocs.forEach(r => {
-        if (!chartGrouped[r.month]) chartGrouped[r.month] = { paid: 0, mwh: 0 };
-        chartGrouped[r.month].paid += Number(r.total_paid || 0);
+        if (!chartGrouped[r.month]) chartGrouped[r.month] = { koutsPaid: 0, vavPaid: 0, mwh: 0 };
+        const isK = String(r.park || "").toUpperCase().includes("KOUTSOKOSTAS");
+        if (isK) chartGrouped[r.month].koutsPaid += Number(r.total_paid || 0);
+        else chartGrouped[r.month].vavPaid += Number(r.total_paid || 0);
         chartGrouped[r.month].mwh += Number(r.mwh || 0);
       });
       const labels = Object.keys(chartGrouped).sort();
-      const paidData = labels.map(k => +chartGrouped[k].paid.toFixed(2));
+      const koutsData = labels.map(k => +chartGrouped[k].koutsPaid.toFixed(2));
+      const vavData = labels.map(k => +chartGrouped[k].vavPaid.toFixed(2));
       const mwhData = labels.map(k => +chartGrouped[k].mwh.toFixed(2));
+
+      const datasets = [];
+      if (financeParkFilter === "all") {
+        datasets.push(
+          { label: "Κουτσοκώστας (€)", data: koutsData, backgroundColor: "#10b981", borderRadius: 4, stack: "eur", yAxisID: "y" },
+          { label: "Βαβουλίδης (€)", data: vavData, backgroundColor: "#38bdf8", borderRadius: 4, stack: "eur", yAxisID: "y" }
+        );
+      } else if (financeParkFilter === "koutsokostas") {
+        datasets.push({ label: "Κουτσοκώστας (€)", data: koutsData, backgroundColor: "#10b981", borderRadius: 6, yAxisID: "y" });
+      } else {
+        datasets.push({ label: "Βαβουλίδης (€)", data: vavData, backgroundColor: "#38bdf8", borderRadius: 6, yAxisID: "y" });
+      }
+      datasets.push({ label: "Παραγωγή (MWh)", data: mwhData, type: "line", borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.3, yAxisID: "y1" });
 
       const ctx = document.getElementById("financeChart");
       if (financeChartInstance) financeChartInstance.destroy();
       financeChartInstance = new Chart(ctx, {
         type: "bar",
-        data: {
-          labels,
-          datasets: [
-            { label: "Καθαρά Έσοδα (€)", data: paidData, backgroundColor: "#10b981", borderRadius: 6, yAxisID: "y" },
-            { label: "Παραγωγή (MWh)", data: mwhData, type: "line", borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.3, yAxisID: "y1" }
-          ]
-        },
+        data: { labels, datasets },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
           scales: {
-            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
-            y: { position: "left", ticks: { color: "#10b981" }, grid: { color: "#1e293b" } },
+            x: { stacked: financeParkFilter === "all", ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { stacked: financeParkFilter === "all", position: "left", ticks: { color: "#10b981" }, grid: { color: "#1e293b" } },
             y1: { position: "right", ticks: { color: "#f59e0b" }, grid: { drawOnChartArea: false } }
           }
         }
