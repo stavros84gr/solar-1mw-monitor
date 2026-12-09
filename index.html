@@ -8,6 +8,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>
     tailwind.config = {
@@ -102,7 +103,6 @@
             <!-- MINI LIVE ENERGY FLOW WIDGET (PANEL -> GRID TOWER) -->
             <div id="header-flow-widget" class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-800 shadow-inner" title="Κατάσταση Ροής Ενέργειας προς ΔΕΔΔΗΕ">
               <svg width="92" height="22" viewBox="0 0 92 22" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <!-- Solar Panel Icon (Left) -->
                 <g transform="translate(2, 3)">
                   <polygon points="3,2 17,2 19,13 1,13" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
                   <line x1="10" y1="2" x2="10" y2="13" stroke="#bae6fd" stroke-width="0.7"/>
@@ -111,28 +111,23 @@
                   <line x1="6" y1="16" x2="14" y2="16" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
                 </g>
 
-                <!-- Base Wire -->
                 <line x1="23" y1="11" x2="69" y2="11" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
 
-                <!-- STATE 1: PRODUCING (Animated Electricity Flow) -->
                 <g id="hdr-flow-producing">
                   <line id="hdr-flow-animated-line" x1="23" y1="11" x2="69" y2="11" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" class="energy-flow-active" style="--flow-speed: 0.9s;"/>
                   <polygon points="48,7.5 54,11 48,14.5" fill="#10b981"/>
                 </g>
 
-                <!-- STATE 2: FAULT / NO PRODUCTION DURING DAYTIME (Red X) -->
                 <g id="hdr-flow-fault" class="hidden">
                   <circle cx="46" cy="11" r="7" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
                   <path d="M43 8L49 14M49 8L43 14" stroke="#f87171" stroke-width="1.8" stroke-linecap="round"/>
                 </g>
 
-                <!-- STATE 3: NIGHT SLEEP MODE (Moon / Zzz) -->
                 <g id="hdr-flow-sleep" class="hidden">
                   <rect x="31" y="3" width="30" height="16" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.1"/>
                   <text x="46" y="13.5" text-anchor="middle" fill="#a5b4fc" font-size="8.5" font-weight="bold" font-family="sans-serif">🌙 zZ</text>
                 </g>
 
-                <!-- Grid Pylon / DEI Pole (Right) -->
                 <g transform="translate(72, 2)">
                   <line x1="9" y1="2" x2="9" y2="18" stroke="#34d399" stroke-width="1.8" stroke-linecap="round"/>
                   <line x1="3" y1="5" x2="15" y2="5" stroke="#34d399" stroke-width="1.5" stroke-linecap="round"/>
@@ -184,12 +179,10 @@
         </div>
 
         <div class="p-5 overflow-y-auto space-y-4">
-          <!-- PER-USER SUMMARY CARDS -->
           <div id="login-logs-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Φόρτωση στατιστικών...</div>
           </div>
 
-          <!-- CHRONOLOGICAL LOG TABLE -->
           <div class="border border-slate-800 rounded-xl overflow-hidden">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-850 text-slate-400 uppercase text-[11px]">
@@ -339,7 +332,6 @@
             </div>
           </div>
 
-          <!-- OPTIONAL FINE-TUNE ALIGNMENT BAR -->
           <div id="map-align-bar" class="hidden mb-3 bg-slate-900 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center gap-4 text-xs text-slate-300">
             <span class="font-semibold text-amber-400">Μικρο-ευθυγράμμιση Overlay:</span>
             <label class="flex items-center gap-1.5">X: <input type="range" id="align-x" min="-40" max="40" value="0" oninput="updateMapAlign()" class="w-20 accent-amber-500"></label>
@@ -350,7 +342,6 @@
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-            <!-- SVG INTERACTIVE SITE MAP (2/3 width) -->
             <div id="site-map-container" class="lg:col-span-2 relative aspect-[4/3] w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-inner">
               <img id="drone-bg-img" src="Solis-Park.jpg" alt="Drone Κάτοψη" class="hidden absolute inset-0 w-full h-full object-fill opacity-85 select-none pointer-events-none" />
               <svg id="park-svg-map" viewBox="0 0 1000 750" preserveAspectRatio="none" class="absolute inset-0 w-full h-full block">
@@ -362,29 +353,24 @@
                 <rect id="svg-bg-grid" width="1000" height="750" fill="url(#gridPattern)" />
 
                 <g id="svg-master-transform" transform="translate(0, 0) scale(1)">
-                  <!-- Perimeter Fence & Central Road -->
                   <rect x="42" y="218" width="918" height="422" rx="8" fill="none" stroke="rgba(34,197,94,0.35)" stroke-width="1.8" stroke-dasharray="6 4" />
                   <rect x="498" y="180" width="24" height="445" rx="4" fill="rgba(148,163,184,0.08)" />
                   <text x="510" y="665" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600" font-family="sans-serif">Νότιος Δρόμος • Γ–Δ = 135.00m</text>
 
-                  <!-- Base Cable Trenches -->
                   <path d="M 488 190 L 488 618 L 572 608" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5" stroke-linecap="round" />
                   <path d="M 532 248 L 532 608" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="5" stroke-linecap="round" />
                   <path d="M 615 628 L 652 652 L 905 656" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
 
-                  <!-- LIVE ANIMATED ENERGY FLOW LINES -->
                   <path id="flow-west-line" d="M 488 190 L 488 618 L 572 608" fill="none" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" class="energy-flow-active" />
                   <path id="flow-east-line" d="M 532 248 L 532 608" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" class="energy-flow-active" />
                   <path id="flow-grid-line" d="M 615 628 L 652 652 L 905 656" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="energy-flow-active" />
 
-                  <!-- Substation (Υ/Σ - White Building on Drone Photo) -->
                   <g transform="translate(556, 588)">
                     <rect width="76" height="42" rx="6" fill="#0f172a" stroke="#e2e8f0" stroke-width="2" />
                     <text x="38" y="15" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="bold" letter-spacing="0.5">Υ/Σ ΣΥΝΟΛΟ</text>
                     <text id="svg-substation-kw" x="38" y="33" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="monospace">0.0 kW</text>
                   </g>
 
-                  <!-- ΔΕΔΔΗΕ / ΔΕΗ GRID CONNECTION PYLON (Bottom-Right Poles) -->
                   <g transform="translate(902, 634)">
                     <g id="deddie-tower-group" class="grid-tower-active">
                       <rect x="0" y="0" width="84" height="54" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.8" />
@@ -398,19 +384,14 @@
                     </g>
                   </g>
 
-                  <!-- Dynamic Panel Tables Group -->
                   <g id="svg-tables-layer"></g>
-
-                  <!-- Dynamic Inverter Physical Markers Group -->
                   <g id="svg-inverters-layer"></g>
-
-                  <!-- Floating Real-Time Callout Badge on Selected Zone -->
                   <g id="svg-live-callout" transform="translate(260, 75)"></g>
                 </g>
               </svg>
             </div>
 
-            <!-- SELECTED INVERTER INSPECTOR CARD (1/3 width) -->
+            <!-- SELECTED INVERTER INSPECTOR CARD -->
             <div id="inverter-inspector-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3.5">
               <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
                 <div class="flex items-center gap-2">
@@ -420,7 +401,6 @@
                 <span id="insp-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">--</span>
               </div>
 
-              <!-- HIGHLIGHTED REAL-TIME POWER BOX -->
               <div class="bg-gradient-to-r from-amber-500/15 via-slate-850 to-emerald-500/10 border border-amber-500/30 rounded-xl p-3 flex items-center justify-between">
                 <div>
                   <span class="text-[10px] uppercase tracking-wider text-amber-300/90 font-semibold block">⚡ Στιγμιαία Ισχύς Τώρα</span>
@@ -472,7 +452,7 @@
           </div>
         </div>
 
-        <!-- SOLIS PRODUCTION HISTORY CHART (DAILY / MONTHLY / YEARLY) -->
+        <!-- SOLIS PRODUCTION HISTORY CHART -->
         <div class="p-5 border-t border-slate-800 bg-slate-900/60">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
@@ -545,7 +525,7 @@
         </div>
       </section>
 
-      <!-- COMPARATIVE CHART & PDF UPLOAD -->
+      <!-- COMPARATIVE CHART & BULK ZIP/PDF UPLOAD -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <div class="flex items-center justify-between mb-4">
@@ -559,43 +539,48 @@
           </div>
         </div>
 
-        <!-- SMART PDF PARSER CARD -->
+        <!-- SMART BULK ZIP & PDF PARSER CARD -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div>
             <h3 class="text-sm font-bold text-white flex items-center gap-2">
-              <span>📄</span> Αυτόματη Ανάγνωση PDF
+              <span>📦</span> Μαζική Εισαγωγή ZIP / PDFs
             </h3>
             <p class="text-xs text-slate-400 mt-1">
-              Ανέβασε ενημερωτικό σημείωμα <strong>Optimus Energy</strong> (Εβδομαδιαίο ή Μηνιαίο) ή <strong>ΔΑΠΕΕΠ</strong> για αυτόματη εξαγωγή ποσών & MWh.
+              Ανέβασε απευθείας το <strong>.zip</strong> με όλους τους φακέλους (<em>Weekly Clearing, Payment Note, Monthly Settlement</em>) ή πολλά PDF μαζί!
             </p>
             <label class="mt-4 flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-amber-500 rounded-xl p-5 cursor-pointer transition bg-slate-950/60">
               <span class="text-2xl mb-1">📥</span>
-              <span class="text-xs font-semibold text-slate-300">Επιλογή PDF Εκκαθάρισης</span>
-              <span class="text-[11px] text-slate-500 mt-0.5">Εξαγωγή κειμένου στον browser</span>
-              <input type="file" id="pdf-upload-input" accept="application/pdf" class="hidden" />
+              <span class="text-xs font-semibold text-slate-300 text-center">Επιλογή ZIP ή Πολλαπλών PDF</span>
+              <span class="text-[11px] text-slate-500 mt-0.5 text-center">Αυτόματη ανάγνωση υποφακέλων</span>
+              <input type="file" id="pdf-upload-input" accept=".zip,application/zip,application/pdf" multiple class="hidden" />
             </label>
           </div>
 
+          <!-- PROGRESS BAR DURING BULK PARSING -->
+          <div id="bulk-progress-box" class="hidden mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs">
+            <div class="flex justify-between text-slate-300">
+              <span id="bulk-progress-label">Επεξεργασία αρχείων...</span>
+              <strong id="bulk-progress-count" class="text-amber-400">0 / 0</strong>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="bulk-progress-bar" class="h-full bg-amber-500 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- SUMMARY PREVIEW BOX BEFORE SAVING -->
           <div id="pdf-preview-box" class="hidden mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
             <div class="flex justify-between">
-              <span class="text-slate-400">Τύπος:</span>
-              <strong id="parsed-type" class="text-amber-400">-</strong>
+              <span class="text-slate-400">Εντοπίστηκαν:</span>
+              <strong id="parsed-total-files" class="text-amber-400">0 αρχεία</strong>
             </div>
             <div class="flex justify-between">
-              <span class="text-slate-400">Περίοδος:</span>
-              <strong id="parsed-period" class="text-white">-</strong>
+              <span class="text-slate-400">Πάρκο:</span>
+              <strong id="parsed-park-label" class="text-white">-</strong>
             </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Ενέργεια:</span>
-              <strong id="parsed-mwh" class="text-sky-400">-</strong>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Πληρωτέο:</span>
-              <strong id="parsed-amount" class="text-emerald-400">-</strong>
-            </div>
-            <button id="save-parsed-btn" onclick="saveParsedSettlement()"
-              class="w-full mt-2 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer">
-              Αποθήκευση στη Βάση
+            <div id="parsed-breakdown" class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 space-y-1 max-h-28 overflow-y-auto"></div>
+            <button id="save-parsed-btn" onclick="saveParsedSettlementsBulk()"
+              class="w-full mt-2 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer shadow-sm">
+              Αποθήκευση Όλων στη Βάση
             </button>
           </div>
         </div>
@@ -612,7 +597,7 @@
         </div>
         <div id="settlements-accordion-container" class="space-y-3">
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">
-            Δεν έχουν καταχωρηθεί εκκαθαρίσεις ακόμα. Ανέβασε ένα PDF ή ενεργοποίησε τον αυτόματο συγχρονισμό Gmail.
+            Δεν έχουν καταχωρηθεί εκκαθαρίσεις ακόμα. Ανέβασε το ZIP ή PDF εκκαθαρίσεων παραπάνω.
           </div>
         </div>
       </div>
@@ -624,7 +609,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, collection, onSnapshot, addDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, collection, onSnapshot, addDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBI65-oTr2pbSEJr5mL95hQv4D2KAWmWw8",
@@ -643,7 +628,7 @@
     let latestSolisData = null;
     let allSettlements = [];
     let loginLogsList = [];
-    let pendingParsedRecord = null;
+    let pendingParsedRecords = [];
     let financeChartInstance = null;
     let solisHistoryChartInstance = null;
     let solisChartMode = "daily";
@@ -721,44 +706,35 @@
       }
     };
 
-    // ΟΛΑ ΤΑ 29 ΤΡΑΠΕΖΙΑ ΚΟΥΜΠΩΜΕΝΑ ΑΚΡΙΒΩΣ ΠΑΝΩ ΣΤΗΝ ΙΣΙΩΜΕΝΗ ΑΕΡΟΦΩΤΟΓΡΑΦΙΑ DRONE
     const PARK_TABLES = [
-      // Βόρειο μονό τραπέζι (y = 179)
       { id: "T0", name: "Βόρειο Τραπέζι (Πάνω)", inv: "007", x: 282, y: 179, w: 214, h: 25, rot: 0 },
-      // 1η Σειρά (y = 238)
       { id: "T1L1", name: "Σειρά 1 • Δυτικά Α", inv: "007", x: 54, y: 239, w: 221, h: 25, rot: 0 },
       { id: "T1L2", name: "Σειρά 1 • Δυτικά Β", inv: "007", x: 282, y: 239, w: 214, h: 25, rot: 0 },
       { id: "T1R1", name: "Σειρά 1 • Ανατολικά Α", inv: "007", x: 526, y: 238, w: 212, h: 25, rot: 0 },
       { id: "T1R2", name: "Σειρά 1 • Ανατολικά Β", inv: "007", x: 744, y: 237, w: 205, h: 25, rot: 0 },
-      // 2η Σειρά (y = 300)
       { id: "T2L1", name: "Σειρά 2 • Δυτικά Α", inv: "004", x: 54, y: 301, w: 221, h: 25, rot: 0 },
       { id: "T2L2A", name: "Σειρά 2 • Δυτικά Κέντρο", inv: "004", x: 282, y: 300, w: 74, h: 25, rot: 0 },
       { id: "T2L2B", name: "Σειρά 2 • Δυτικά Διάδρομος", inv: "007", x: 358, y: 300, w: 138, h: 25, rot: 0 },
       { id: "T2R1", name: "Σειρά 2 • Ανατολικά Α", inv: "011", x: 526, y: 299, w: 212, h: 25, rot: 0 },
       { id: "T2R2", name: "Σειρά 2 • Ανατολικά Β", inv: "011", x: 744, y: 299, w: 205, h: 25, rot: 0 },
-      // 3η Σειρά (y = 362)
       { id: "T3L1", name: "Σειρά 3 • Δυτικά Α", inv: "004", x: 55, y: 363, w: 221, h: 25, rot: 0 },
       { id: "T3L2", name: "Σειρά 3 • Δυτικά Β", inv: "004", x: 283, y: 362, w: 214, h: 25, rot: 0 },
       { id: "T3R1", name: "Σειρά 3 • Ανατολικά Α", inv: "011", x: 526, y: 361, w: 212, h: 25, rot: 0 },
       { id: "T3R2", name: "Σειρά 3 • Ανατολικά Β", inv: "011", x: 744, y: 360, w: 205, h: 25, rot: 0 },
-      // 4η Σειρά (y = 421)
       { id: "T4L1", name: "Σειρά 4 • Δυτικά Α", inv: "004", x: 56, y: 422, w: 221, h: 25, rot: 0 },
       { id: "T4L2", name: "Σειρά 4 • Δυτικά Β", inv: "004", x: 284, y: 421, w: 214, h: 25, rot: 0 },
       { id: "T4R1A", name: "Σειρά 4 • Ανατολικά Διάδρομος", inv: "016", x: 526, y: 420, w: 72, h: 25, rot: 0 },
       { id: "T4R1B", name: "Σειρά 4 • Ανατολικά Κέντρο", inv: "011", x: 600, y: 420, w: 138, h: 25, rot: 0 },
       { id: "T4R2", name: "Σειρά 4 • Ανατολικά Β", inv: "011", x: 744, y: 419, w: 205, h: 25, rot: 0 },
-      // 5η Σειρά (y = 480)
       { id: "T5L1", name: "Σειρά 5 • Δυτικά Α", inv: "015", x: 57, y: 481, w: 221, h: 25, rot: 0 },
       { id: "T5L2A", name: "Σειρά 5 • Δυτικά Κέντρο", inv: "015", x: 284, y: 480, w: 140, h: 25, rot: 0 },
       { id: "T5L2B", name: "Σειρά 5 • Δυτικά Διάδρομος", inv: "004", x: 426, y: 480, w: 72, h: 25, rot: 0 },
       { id: "T5R1", name: "Σειρά 5 • Ανατολικά Α", inv: "016", x: 526, y: 479, w: 212, h: 25, rot: 0 },
       { id: "T5R2", name: "Σειρά 5 • Ανατολικά Β", inv: "016", x: 744, y: 478, w: 205, h: 25, rot: 0 },
-      // 6η Σειρά (y = 539)
       { id: "T6L1", name: "Σειρά 6 • Δυτικά Α", inv: "015", x: 57, y: 540, w: 221, h: 25, rot: 0 },
       { id: "T6L2", name: "Σειρά 6 • Δυτικά Β", inv: "015", x: 284, y: 539, w: 214, h: 25, rot: 0 },
       { id: "T6R1", name: "Σειρά 6 • Ανατολικά Α", inv: "016", x: 526, y: 538, w: 212, h: 25, rot: 0 },
       { id: "T6R2", name: "Σειρά 6 • Ανατολικά Β", inv: "016", x: 744, y: 537, w: 205, h: 25, rot: 0 },
-      // 7η Σειρά (y = 597)
       { id: "T7L1", name: "Σειρά 7 • Νότια Δυτικά Α", inv: "015", x: 58, y: 598, w: 221, h: 25, rot: 0 },
       { id: "T7L2", name: "Σειρά 7 • Νότια Δυτικά Β", inv: "015", x: 285, y: 597, w: 214, h: 25, rot: 0 },
       { id: "T7R1", name: "Σειρά 7 • Μικρό δίπλα Υ/Σ", inv: "016", x: 662, y: 596, w: 76, h: 25, rot: 0 },
@@ -1037,7 +1013,6 @@
       document.getElementById("solis-today").textContent = `${todayKwh.toFixed(1)} kWh`;
       document.getElementById("solis-month").textContent = `${monthMwh.toFixed(2)} MWh`;
 
-      // Update Header Mini Flow Animation (Producing vs Sleep vs Fault X)
       const hdrProd = document.getElementById("hdr-flow-producing");
       const hdrFault = document.getElementById("hdr-flow-fault");
       const hdrSleep = document.getElementById("hdr-flow-sleep");
@@ -1303,7 +1278,6 @@
       const activeZone = INVERTER_ZONES[selectedInverterSuffix] || INVERTER_ZONES["007"];
       const activeStat = invStatsBySuffix[selectedInverterSuffix];
 
-      // --- UPDATE LIVE ENERGY FLOW ANIMATION SPEED & GRID EXPORT ---
       const totalPac = Number(latestSolisData?.total_pac_kw || 0);
       const subKwEl = document.getElementById("svg-substation-kw");
       const gridKwEl = document.getElementById("svg-grid-export-kw");
@@ -1335,7 +1309,6 @@
         if (towerGroup) towerGroup.classList.remove("grid-tower-active");
       }
 
-      // --- FLOATING REAL-TIME CALLOUT ON SELECTED INVERTER ZONE ---
       const calloutEl = document.getElementById("svg-live-callout");
       if (calloutEl) {
         const liveKw = activeStat ? Number(activeStat.pac_kw || 0) : 0;
@@ -1510,37 +1483,111 @@
       });
     }
 
-    // --- PDF PARSER (OPTIMUS & DAPEEP) ---
-    document.getElementById("pdf-upload-input").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      showToast("Ανάγνωση PDF...");
-      const arrayBuffer = await file.arrayBuffer();
+    // --- BULK ZIP & MULTI-PDF PARSER (OPTIMUS & DAPEEP) ---
+    async function extractPdfTextFromBuffer(arrayBuffer) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
       let fullText = "";
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
         fullText += content.items.map(item => item.str).join(" ") + "\n";
       }
+      return fullText;
+    }
 
-      pendingParsedRecord = parseFinancialPdfText(fullText, file.name);
-      document.getElementById("parsed-type").textContent = pendingParsedRecord.type;
-      document.getElementById("parsed-period").textContent = pendingParsedRecord.period;
-      document.getElementById("parsed-mwh").textContent = `${pendingParsedRecord.mwh.toFixed(3)} MWh`;
-      document.getElementById("parsed-amount").textContent = `${pendingParsedRecord.total_paid.toFixed(2)} €`;
-      document.getElementById("pdf-preview-box").classList.remove("hidden");
+    document.getElementById("pdf-upload-input").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const progBox = document.getElementById("bulk-progress-box");
+      const progLabel = document.getElementById("bulk-progress-label");
+      const progCount = document.getElementById("bulk-progress-count");
+      const progBar = document.getElementById("bulk-progress-bar");
+      const previewBox = document.getElementById("pdf-preview-box");
+
+      previewBox.classList.add("hidden");
+      progBox.classList.remove("hidden");
+      progLabel.textContent = "Αποσυμπίεση αρχείων...";
+      progCount.textContent = "0 / 0";
+      progBar.style.width = "5%";
+
+      const pdfEntries = [];
+
+      for (const file of files) {
+        if (file.name.toLowerCase().endsWith(".zip")) {
+          try {
+            const zip = await JSZip.loadAsync(await file.arrayBuffer());
+            for (const [relativePath, zipEntry] of Object.entries(zip.files)) {
+              if (zipEntry.dir) continue;
+              const baseName = relativePath.split("/").pop();
+              if (!baseName || baseName.startsWith(".") || baseName.startsWith("._")) continue;
+              if (baseName.toLowerCase().endsWith(".pdf")) {
+                const buf = await zipEntry.async("arraybuffer");
+                pdfEntries.push({ name: baseName, buffer: buf });
+              }
+            }
+          } catch (err) {
+            showToast("⚠️ Σφάλμα ανάγνωσης ZIP: " + err.message);
+          }
+        } else if (file.name.toLowerCase().endsWith(".pdf")) {
+          pdfEntries.push({ name: file.name, buffer: await file.arrayBuffer() });
+        }
+      }
+
+      if (pdfEntries.length === 0) {
+        progBox.classList.add("hidden");
+        showToast("Δεν βρέθηκαν αρχεία PDF.");
+        return;
+      }
+
+      pendingParsedRecords = [];
+      const typeCounts = {};
+
+      for (let i = 0; i < pdfEntries.length; i++) {
+        const entry = pdfEntries[i];
+        progLabel.textContent = `Ανάγνωση: ${entry.name.slice(0, 26)}...`;
+        progCount.textContent = `${i + 1} / ${pdfEntries.length}`;
+        progBar.style.width = `${Math.round(((i + 1) / pdfEntries.length) * 100)}%`;
+
+        try {
+          const text = await extractPdfTextFromBuffer(entry.buffer);
+          const rec = parseFinancialPdfText(text, entry.name);
+          if (rec) {
+            pendingParsedRecords.push(rec);
+            typeCounts[rec.type] = (typeCounts[rec.type] || 0) + 1;
+          }
+        } catch (err) {
+          console.warn("Παράλειψη αρχείου:", entry.name, err);
+        }
+      }
+
+      progBox.classList.add("hidden");
+
+      if (pendingParsedRecords.length === 0) {
+        showToast("Δεν αναγνωρίστηκαν έγκυρα παραστατικά.");
+        return;
+      }
+
+      const uniqueParks = [...new Set(pendingParsedRecords.map(r => r.park))];
+      document.getElementById("parsed-total-files").textContent = `${pendingParsedRecords.length} παραστατικά`;
+      document.getElementById("parsed-park-label").textContent = uniqueParks.join(", ");
+      document.getElementById("parsed-breakdown").innerHTML = Object.entries(typeCounts)
+        .map(([t, c]) => `<div class="flex justify-between"><span>• ${t}:</span><strong class="text-slate-200">${c}</strong></div>`)
+        .join("");
+
+      previewBox.classList.remove("hidden");
+      showToast(`✅ Διαβάστηκαν ${pendingParsedRecords.length} αρχεία! Πάτα Αποθήκευση.`);
+      e.target.value = "";
     });
 
     function parseFinancialPdfText(text, fileName) {
       const cleanNum = (str) => str ? parseFloat(str.replace(/\./g, "").replace(",", ".")) : 0;
-      const park = text.includes("17587") || text.includes("KOUTSOKOSTAS") || fileName.includes("KOUTSOKOSTAS")
-        ? "KOUTSOKOSTAS STAVROS (Solis)"
-        : "VAVOULIDIS GEORGIOS (Fronius)";
+      const isKoutsokostas = text.includes("17587") || text.includes("121407178") || text.includes("ΚΟΥΤΣΟΚΩΣΤΑΣ") || text.includes("KOUTSOKOSTAS") || fileName.toUpperCase().includes("KOUTSOKOSTAS");
+      const park = isKoutsokostas ? "KOUTSOKOSTAS STAVROS (Solis)" : "VAVOULIDIS GEORGIOS (Fronius)";
+      const parkSlug = isKoutsokostas ? "koutsokostas" : "vavoulidis";
 
+      // 1. ΕΒΔΟΜΑΔΙΑΙΑ ΕΚΚΑΘΑΡΙΣΗ ΠΑΡΑΓΩΓΗΣ (Weekly_Clearing)
       if (text.includes("Weekly Clearing") || fileName.includes("Weekly_Clearing")) {
         const fileDates = fileName.match(/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/);
         const textDates = text.match(/(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
@@ -1551,7 +1598,10 @@
           : (textDates ? `${textDates[1]}/${textDates[2]} - ${textDates[4]}/${textDates[5]}/${textDates[6]}` : monthKey);
 
         const rowMatch = text.match(/0,500\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+(-?[\d.,]+)\s+([\d.,]+)/);
+        const docKey = fileDates ? `${parkSlug}_weekly_${fileDates[1]}${fileDates[2]}${fileDates[3]}_${fileDates[4]}${fileDates[5]}${fileDates[6]}` : `${parkSlug}_weekly_${fileName.replace(/\W+/g, "_")}`;
+
         return {
+          doc_id: docKey,
           type: "Optimus Εβδομαδιαία",
           month: monthKey,
           period: periodLabel,
@@ -1566,7 +1616,67 @@
         };
       }
 
-      if (text.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || fileName.includes("OE_SETTLEMENT")) {
+      // 2. ΕΝΗΜΕΡΩΤΙΚΟ ΣΗΜΕΙΩΜΑ ΕΒΔΟΜΑΔΙΑΙΑΣ ΠΛΗΡΩΜΗΣ (Payment_Note)
+      if (text.includes("ΑΝΑΛΥΣΗΣ ΤΗΣ ΕΒΔΟΜΑΔΑΙΑΣ ΠΛΗΡΩΜΗΣ") || text.includes("ΑΝΑΛΥΣΗΣ ΤΗΣ ΕΒΔΟΜΑΔΙΑΙΑΣ ΠΛΗΡΩΜΗΣ") || fileName.includes("Payment_Note")) {
+        const fileDates = fileName.match(/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/);
+        const textDates = text.match(/(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
+        const monthKey = fileDates ? `${fileDates[1]}-${fileDates[2]}`
+          : (textDates ? `${textDates[3]}-${textDates[2]}` : new Date().toISOString().slice(0, 7));
+        const periodLabel = fileDates
+          ? `${fileDates[3]}/${fileDates[2]} - ${fileDates[6]}/${fileDates[5]}/${fileDates[4]}`
+          : (textDates ? `${textDates[1]}/${textDates[2]} - ${textDates[4]}/${textDates[5]}/${textDates[6]}` : monthKey);
+
+        const payDateMatch = text.match(/Ημερομηνία Πληρωμής:\s*(\d{2}\/\d{2}\/\d{4})/);
+        const currentPayMatch = text.match(/Εβδομαδιαία Πληρωμή\s+\d{2}-\d{2}\/\d{2}\/\d{4}\s+([\d.,]+)/);
+        const creditTotalMatch = text.match(/Συνολικό καθαρό ποσό πίστωσης[^\d]*([\d.,]+)/);
+        const currentPay = currentPayMatch ? cleanNum(currentPayMatch[1]) : 0;
+        const creditTotal = creditTotalMatch ? cleanNum(creditTotalMatch[1]) : 0;
+        const paidAmount = currentPay > 0 ? currentPay : creditTotal;
+
+        const docKey = fileDates ? `${parkSlug}_paynote_${fileDates[1]}${fileDates[2]}${fileDates[3]}_${fileDates[4]}${fileDates[5]}${fileDates[6]}` : `${parkSlug}_paynote_${fileName.replace(/\W+/g, "_")}`;
+
+        return {
+          doc_id: docKey,
+          type: "Optimus Ενημ. Πληρωμής",
+          month: monthKey,
+          period: payDateMatch ? `${periodLabel} (Πληρ. ${payDateMatch[1]})` : periodLabel,
+          park,
+          mwh: 0,
+          avg_price: 0,
+          net_amount: paidAmount,
+          commission: 0,
+          total_paid: paidAmount,
+          source_file: fileName,
+          created_at: new Date().toISOString()
+        };
+      }
+
+      // 3. ΤΙΜΟΛΟΓΙΟ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ OPTIMUS (OE_INVOICE - συμψηφίζεται στο OE_SETTLEMENT)
+      if (text.includes("ΤΙΜΟΛΟΓΙΟ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ") || fileName.includes("OE_INVOICE")) {
+        const fileMonth = fileName.match(/^(\d{4})(\d{2})_/);
+        const monthKey = fileMonth ? `${fileMonth[1]}-${fileMonth[2]}` : new Date().toISOString().slice(0, 7);
+        const mwhMatch = text.match(/([\d.,]+)\s*MWh/);
+        const feeMatch = text.match(/Αξία Τιμολογίου\s+([\d.,]+)\s*€/);
+        const docKey = `${parkSlug}_invoice_${monthKey}_${fileName.slice(0, 14).replace(/\W+/g, "")}`;
+
+        return {
+          doc_id: docKey,
+          type: "Optimus Τιμολ. Υπηρεσιών",
+          month: monthKey,
+          period: monthKey,
+          park,
+          mwh: mwhMatch ? cleanNum(mwhMatch[1]) : 0,
+          avg_price: 0,
+          net_amount: 0,
+          commission: feeMatch ? -Math.abs(cleanNum(feeMatch[1])) : 0,
+          total_paid: 0,
+          source_file: fileName,
+          created_at: new Date().toISOString()
+        };
+      }
+
+      // 4. ΜΗΝΙΑΙΑ ΕΚΚΑΘΑΡΙΣΗ / ΑΥΤΟΤΙΜΟΛΟΓΗΣΗ (OE_SETTLEMENT)
+      if (text.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || text.includes("ΑΥΤΟΤΙΜΟΛΟΓΗΣΗ") || fileName.includes("OE_SETTLEMENT")) {
         const fileMonth = fileName.match(/^(\d{4})(\d{2})_/);
         const textPeriod = text.match(/(\d{2})\s*\/\s*(\d{2})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
         const monthKey = fileMonth ? `${fileMonth[1]}-${fileMonth[2]}`
@@ -1580,14 +1690,24 @@
           ? +(rawPrice - 100).toFixed(2)
           : +rawPrice.toFixed(2);
 
+        const finalCreditMatch = text.match(/Τελική Πίστωση Παραγωγού\s+([\d.,]+)\s*€/);
+        const feeServiceMatch = text.match(/Χρέωση για την Παροχή Υπηρεσιών[^\d-]*(-?[\d.,]+)\s*€/);
+        const marketCreditMatch = text.match(/Πίστωση Παραγωγού από την Αγορά\s+([\d.,]+)\s*€/);
+
         const allAmounts = [...text.matchAll(/(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*€/g)]
           .map(m => cleanNum(m[1]))
-          .filter(n => n > -20000 && n < 20000);
-        const feeVal = allAmounts.find(n => n < 0 && n > -500) || 0;
-        const grossVal = Math.max(0, ...allAmounts);
-        const finalVal = (grossVal > 0 && feeVal < 0) ? +(grossVal + feeVal).toFixed(2) : grossVal;
+          .filter(n => n > -50000 && n < 50000);
+
+        const feeVal = feeServiceMatch ? cleanNum(feeServiceMatch[1]) : (allAmounts.find(n => n < 0 && n > -500) || 0);
+        const grossVal = marketCreditMatch ? cleanNum(marketCreditMatch[1]) : Math.max(0, ...allAmounts);
+        const finalVal = finalCreditMatch
+          ? cleanNum(finalCreditMatch[1])
+          : ((grossVal > 0 && feeVal < 0) ? +(grossVal + feeVal).toFixed(2) : grossVal);
+
+        const docKey = `${parkSlug}_monthly_${monthKey}`;
 
         return {
+          doc_id: docKey,
           type: "Optimus Μηνιαία",
           month: monthKey,
           period: periodLabel,
@@ -1602,11 +1722,13 @@
         };
       }
 
+      // 5. ΔΑΠΕΕΠ ΕΝΙΣΧΥΣΗ
       const amountMatch = text.match(/(?:Σύνολο|Πληρωτέο|Καθαρή Αξία)[^\d]*([\d.,]+)/i);
       const periodMatch = text.match(/(\d{2})\/(\d{4})/);
       const monthKey = periodMatch ? `${periodMatch[2]}-${periodMatch[1]}` : new Date().toISOString().slice(0, 7);
 
       return {
+        doc_id: `${parkSlug}_dapeep_${monthKey}_${fileName.slice(0, 12).replace(/\W+/g, "")}`,
         type: "ΔΑΠΕΕΠ Ενίσχυση",
         month: monthKey,
         period: monthKey,
@@ -1621,15 +1743,31 @@
       };
     }
 
-    window.saveParsedSettlement = async () => {
-      if (!pendingParsedRecord) return;
+    window.saveParsedSettlementsBulk = async () => {
+      if (!pendingParsedRecords || pendingParsedRecords.length === 0) return;
+      const btn = document.getElementById("save-parsed-btn");
+      btn.disabled = true;
+      btn.textContent = "Αποθήκευση στη βάση...";
+
       try {
-        await addDoc(collection(db, "settlements"), pendingParsedRecord);
+        let savedCount = 0;
+        for (const rec of pendingParsedRecords) {
+          const { doc_id, ...payload } = rec;
+          if (doc_id) {
+            await setDoc(doc(db, "settlements", doc_id), payload, { merge: true });
+          } else {
+            await addDoc(collection(db, "settlements"), payload);
+          }
+          savedCount++;
+        }
         document.getElementById("pdf-preview-box").classList.add("hidden");
-        pendingParsedRecord = null;
-        showToast("Η εκκαθάριση αποθηκεύτηκε!");
+        pendingParsedRecords = [];
+        showToast(`✅ Αποθηκεύτηκαν επιτυχώς ${savedCount} παραστατικά!`);
       } catch (e) {
         showToast("Σφάλμα αποθήκευσης: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Αποθήκευση Όλων στη Βάση";
       }
     };
 
@@ -1659,8 +1797,12 @@
       document.getElementById("settlements-count").textContent = `${records.length} εγγραφές`;
 
       const monthlyDocs = records.filter(r => r.type === "Optimus Μηνιαία");
+      const weeklyDocs = records.filter(r => r.type === "Optimus Εβδομαδιαία");
       const dapeepDocs = records.filter(r => r.type === "ΔΑΠΕΕΠ Ενίσχυση");
-      const baseDocs = monthlyDocs.length > 0 ? monthlyDocs : records;
+
+      const monthsWithMonthly = new Set(monthlyDocs.map(r => r.month));
+      const fallbackWeeklyDocs = weeklyDocs.filter(r => !monthsWithMonthly.has(r.month));
+      const baseDocs = [...monthlyDocs, ...fallbackWeeklyDocs];
 
       const totalPaid = baseDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0) + dapeepDocs.reduce((a, r) => a + Number(r.total_paid || 0), 0);
       const totalMwh = baseDocs.reduce((a, r) => a + Number(r.mwh || 0), 0);
@@ -1702,24 +1844,32 @@
                         + dDocs.reduce((s, i) => s + Number(i.total_paid || 0), 0);
         const isOpen = openMonths.has(monthKey);
 
-        const rowsHtml = items.map(r => `
-          <tr class="hover:bg-slate-850/60 transition">
-            <td class="px-4 py-2.5 text-xs text-slate-300 font-medium">${r.period || r.month}</td>
-            <td class="px-4 py-2.5">
-              <span class="text-[11px] px-2 py-0.5 rounded-full ${r.type.includes("Μηνιαία") ? "bg-indigo-500/20 text-indigo-300" : (r.type.includes("ΔΑΠΕΕΠ") ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/15 text-sky-300")}">
-                ${r.type}
-              </span>
-            </td>
-            <td class="px-4 py-2.5 text-xs text-slate-400">${r.park || "-"}</td>
-            <td class="px-4 py-2.5 text-xs font-semibold text-white">${Number(r.mwh || 0).toFixed(3)}</td>
-            <td class="px-4 py-2.5 text-xs text-amber-400">${Number(r.avg_price || 0).toFixed(2)} €</td>
-            <td class="px-4 py-2.5 text-xs text-rose-400">${Number(r.commission || 0).toFixed(2)} €</td>
-            <td class="px-4 py-2.5 text-xs font-bold text-emerald-400">${Number(r.total_paid || 0).toFixed(2)} €</td>
-            <td class="px-4 py-2.5 text-right">
-              <button onclick="deleteSettlement('${r.id}')" class="text-slate-500 hover:text-red-400 text-xs cursor-pointer" title="Διαγραφή">✕</button>
-            </td>
-          </tr>
-        `).join("");
+        const rowsHtml = items.map(r => {
+          let badgeClass = "bg-sky-500/15 text-sky-300";
+          if (r.type.includes("Μηνιαία")) badgeClass = "bg-indigo-500/20 text-indigo-300";
+          else if (r.type.includes("ΔΑΠΕΕΠ")) badgeClass = "bg-emerald-500/20 text-emerald-300";
+          else if (r.type.includes("Πληρωμής")) badgeClass = "bg-amber-500/15 text-amber-300";
+          else if (r.type.includes("Τιμολ.")) badgeClass = "bg-rose-500/15 text-rose-300";
+
+          return `
+            <tr class="hover:bg-slate-850/60 transition">
+              <td class="px-4 py-2.5 text-xs text-slate-300 font-medium">${r.period || r.month}</td>
+              <td class="px-4 py-2.5">
+                <span class="text-[11px] px-2 py-0.5 rounded-full ${badgeClass}">
+                  ${r.type}
+                </span>
+              </td>
+              <td class="px-4 py-2.5 text-xs text-slate-400">${r.park || "-"}</td>
+              <td class="px-4 py-2.5 text-xs font-semibold text-white">${Number(r.mwh || 0).toFixed(3)}</td>
+              <td class="px-4 py-2.5 text-xs text-amber-400">${Number(r.avg_price || 0).toFixed(2)} €</td>
+              <td class="px-4 py-2.5 text-xs text-rose-400">${Number(r.commission || 0).toFixed(2)} €</td>
+              <td class="px-4 py-2.5 text-xs font-bold text-emerald-400">${Number(r.total_paid || 0).toFixed(2)} €</td>
+              <td class="px-4 py-2.5 text-right">
+                <button onclick="deleteSettlement('${r.id}')" class="text-slate-500 hover:text-red-400 text-xs cursor-pointer" title="Διαγραφή">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
 
         return `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
