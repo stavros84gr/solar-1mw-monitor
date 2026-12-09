@@ -570,18 +570,14 @@
           <!-- SUMMARY PREVIEW BOX BEFORE SAVING -->
           <div id="pdf-preview-box" class="hidden mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
             <div class="flex justify-between">
-              <span class="text-slate-400">Εντοπίστηκαν:</span>
-              <strong id="parsed-total-files" class="text-amber-400">0 αρχεία</strong>
+              <span class="text-slate-400">Αποθηκεύτηκαν:</span>
+              <strong id="parsed-total-files" class="text-emerald-400">0 αρχεία</strong>
             </div>
             <div class="flex justify-between">
               <span class="text-slate-400">Πάρκο:</span>
               <strong id="parsed-park-label" class="text-white">-</strong>
             </div>
             <div id="parsed-breakdown" class="text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 space-y-1 max-h-28 overflow-y-auto"></div>
-            <button id="save-parsed-btn" onclick="saveParsedSettlementsBulk()"
-              class="w-full mt-2 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition cursor-pointer shadow-sm">
-              Αποθήκευση Όλων στη Βάση
-            </button>
           </div>
         </div>
       </div>
@@ -1486,14 +1482,32 @@
     // --- BULK ZIP & MULTI-PDF PARSER (OPTIMUS & DAPEEP) ---
     async function extractPdfTextFromBuffer(arrayBuffer) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, disableFontFace: true });
+      const pdf = await loadingTask.promise;
       let fullText = "";
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const content = await page.getTextContent();
-        fullText += content.items.map(item => item.str).join(" ") + "\n";
+      try {
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          fullText += content.items.map(item => item.str).join(" ") + "\n";
+          page.cleanup();
+        }
+      } finally {
+        await pdf.cleanup();
+        await pdf.destroy();
       }
       return fullText;
+    }
+
+    async function flushBatchToFirestore(batchList) {
+      if (!batchList.length) return;
+      await Promise.all(batchList.map(rec => {
+        const { doc_id, ...payload } = rec;
+        if (doc_id) {
+          return setDoc(doc(db, "settlements", doc_id), payload, { merge: true });
+        }
+        return addDoc(collection(db, "settlements"), payload);
+      }));
     }
 
     document.getElementById("pdf-upload-input").addEventListener("change", async (e) => {
@@ -1508,76 +1522,91 @@
 
       previewBox.classList.add("hidden");
       progBox.classList.remove("hidden");
-      progLabel.textContent = "Αποσυμπίεση αρχείων...";
+      progLabel.textContent = "Σάρωση αρχείων...";
       progCount.textContent = "0 / 0";
-      progBar.style.width = "5%";
+      progBar.style.width = "3%";
 
-      const pdfEntries = [];
-
+      // Συλλογή δεικτών (όχι buffers!) ώστε να μην γεμίζει η RAM
+      const tasks = [];
       for (const file of files) {
         if (file.name.toLowerCase().endsWith(".zip")) {
           try {
-            const zip = await JSZip.loadAsync(await file.arrayBuffer());
+            const zip = await JSZip.loadAsync(file);
             for (const [relativePath, zipEntry] of Object.entries(zip.files)) {
               if (zipEntry.dir) continue;
               const baseName = relativePath.split("/").pop();
               if (!baseName || baseName.startsWith(".") || baseName.startsWith("._")) continue;
               if (baseName.toLowerCase().endsWith(".pdf")) {
-                const buf = await zipEntry.async("arraybuffer");
-                pdfEntries.push({ name: baseName, buffer: buf });
+                tasks.push({ name: baseName, getBuffer: () => zipEntry.async("arraybuffer") });
               }
             }
           } catch (err) {
             showToast("⚠️ Σφάλμα ανάγνωσης ZIP: " + err.message);
           }
         } else if (file.name.toLowerCase().endsWith(".pdf")) {
-          pdfEntries.push({ name: file.name, buffer: await file.arrayBuffer() });
+          tasks.push({ name: file.name, getBuffer: () => file.arrayBuffer() });
         }
       }
 
-      if (pdfEntries.length === 0) {
+      if (tasks.length === 0) {
         progBox.classList.add("hidden");
         showToast("Δεν βρέθηκαν αρχεία PDF.");
         return;
       }
 
-      pendingParsedRecords = [];
+      let batchBuffer = [];
+      let totalSaved = 0;
       const typeCounts = {};
+      const parksSet = new Set();
 
-      for (let i = 0; i < pdfEntries.length; i++) {
-        const entry = pdfEntries[i];
-        progLabel.textContent = `Ανάγνωση: ${entry.name.slice(0, 26)}...`;
-        progCount.textContent = `${i + 1} / ${pdfEntries.length}`;
-        progBar.style.width = `${Math.round(((i + 1) / pdfEntries.length) * 100)}%`;
+      for (let i = 0; i < tasks.length; i++) {
+        const task = tasks[i];
+        progLabel.textContent = `Επεξεργασία & Αποθήκευση: ${task.name.slice(0, 24)}...`;
+        progCount.textContent = `${i + 1} / ${tasks.length}`;
+        progBar.style.width = `${Math.round(((i + 1) / tasks.length) * 100)}%`;
 
         try {
-          const text = await extractPdfTextFromBuffer(entry.buffer);
-          const rec = parseFinancialPdfText(text, entry.name);
+          let buf = await task.getBuffer();
+          const text = await extractPdfTextFromBuffer(buf);
+          buf = null; // Άμεση αποδέσμευση RAM
+          const rec = parseFinancialPdfText(text, task.name);
           if (rec) {
-            pendingParsedRecords.push(rec);
+            batchBuffer.push(rec);
             typeCounts[rec.type] = (typeCounts[rec.type] || 0) + 1;
+            parksSet.add(rec.park);
           }
         } catch (err) {
-          console.warn("Παράλειψη αρχείου:", entry.name, err);
+          console.warn("Παράλειψη αρχείου:", task.name, err);
+        }
+
+        // Αποθήκευση ανά 25 αρχεία & μικρή παύση για να αδειάζει ο Garbage Collector του Safari
+        if (batchBuffer.length >= 25 || i === tasks.length - 1) {
+          try {
+            await flushBatchToFirestore(batchBuffer);
+            totalSaved += batchBuffer.length;
+          } catch (err) {
+            showToast("⚠️ Σφάλμα Firestore: " + err.message);
+          }
+          batchBuffer = [];
+          await new Promise(r => setTimeout(r, 40));
         }
       }
 
       progBox.classList.add("hidden");
 
-      if (pendingParsedRecords.length === 0) {
+      if (totalSaved === 0) {
         showToast("Δεν αναγνωρίστηκαν έγκυρα παραστατικά.");
         return;
       }
 
-      const uniqueParks = [...new Set(pendingParsedRecords.map(r => r.park))];
-      document.getElementById("parsed-total-files").textContent = `${pendingParsedRecords.length} παραστατικά`;
-      document.getElementById("parsed-park-label").textContent = uniqueParks.join(", ");
+      document.getElementById("parsed-total-files").textContent = `${totalSaved} παραστατικά`;
+      document.getElementById("parsed-park-label").textContent = [...parksSet].join(", ");
       document.getElementById("parsed-breakdown").innerHTML = Object.entries(typeCounts)
         .map(([t, c]) => `<div class="flex justify-between"><span>• ${t}:</span><strong class="text-slate-200">${c}</strong></div>`)
         .join("");
 
       previewBox.classList.remove("hidden");
-      showToast(`✅ Διαβάστηκαν ${pendingParsedRecords.length} αρχεία! Πάτα Αποθήκευση.`);
+      showToast(`✅ Ολοκληρώθηκε! Αποθηκεύτηκαν ${totalSaved} παραστατικά.`);
       e.target.value = "";
     });
 
