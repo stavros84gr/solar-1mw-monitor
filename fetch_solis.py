@@ -23,6 +23,15 @@ PLANT_ID         = os.environ.get("SOLIS_PLANT_ID", "")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "9094344642:AAE3gkWPtUF1OxubvnzZOFuW4u-AS17N7o0")
 TELEGRAM_CHAT_ID   = os.environ.get("TELEGRAM_CHAT_ID", "-5522210533")
 
+# Ρυθμίσεις SolarEdge ONE v2 (Οικιακό Φ/Β Στέγης 9,9 kW — Πενταπλάτανος)
+SOLAREDGE_SITE_ID       = "18760"
+SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
+SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
+SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
+SOLAREDGE_INITIAL_CODE  = "732QXfHDTYDbELd8yAkcTM481ESSeozW"
+SOLAREDGE_TOKEN_URL     = "https://connect.solaredge.com/oauth/token"
+SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
+
 ATHENS_TZ = ZoneInfo("Europe/Athens")
 
 # Τα 5 αποκλειστικά Serial Numbers του πάρκου KOUTSOKOSTAS STAVROS (Solis 499,8 kWp)
@@ -281,12 +290,178 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
         meta_ref.set({"last_daily_summary_date": today_str}, merge=True)
 
 
+def get_solaredge_access_token(db) -> str:
+    """Ανταλλάσσει το initial code την 1η φορά και αποθηκεύει/ανανεώνει το refresh_token στο Firestore."""
+    oauth_ref = db.collection("system_meta").document("solaredge_oauth")
+    snap = oauth_ref.get()
+    stored = snap.to_dict() if snap.exists else {}
+    refresh_token = stored.get("refresh_token", "")
+
+    basic_auth = base64.b64encode(
+        f"{SOLAREDGE_CLIENT_ID}:{SOLAREDGE_CLIENT_SECRET}".encode("utf-8")
+    ).decode("utf-8")
+    headers = {
+        "Authorization": f"Basic {basic_auth}",
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+
+    if refresh_token:
+        resp = requests.post(
+            SOLAREDGE_TOKEN_URL,
+            data={"grant_type": "refresh_token", "refresh_token": refresh_token},
+            headers=headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            tok = resp.json()
+            new_rt = tok.get("refresh_token") or refresh_token
+            oauth_ref.set({"refresh_token": new_rt, "updated_at": datetime.now(timezone.utc).isoformat()}, merge=True)
+            return tok.get("access_token", "")
+
+    # Πρώτη φορά: ανταλλαγή του authorization_code με μόνιμο refresh_token
+    if SOLAREDGE_INITIAL_CODE and not stored.get("initial_code_used"):
+        resp = requests.post(
+            SOLAREDGE_TOKEN_URL,
+            data={
+                "grant_type": "authorization_code",
+                "code": SOLAREDGE_INITIAL_CODE,
+                "redirect_uri": SOLAREDGE_REDIRECT_URI,
+            },
+            headers=headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            tok = resp.json()
+            new_rt = tok.get("refresh_token", "")
+            oauth_ref.set({
+                "refresh_token": new_rt,
+                "initial_code_used": True,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }, merge=True)
+            return tok.get("access_token", "")
+        else:
+            print(f"Σφάλμα SolarEdge OAuth ({resp.status_code}): {resp.text}")
+
+    return ""
+
+
+def fetch_solaredge_home_data(db):
+    """Τραβάει live ισχύ, ημέρα, μήνα, έτος & ιστορικά έτη από το SolarEdge ONE v2 API για το Site 18760."""
+    token = get_solaredge_access_token(db)
+    if not token:
+        print("SolarEdge: Δεν υπάρχει έγκυρο access token.")
+        return None
+
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    now_athens = datetime.now(ATHENS_TZ)
+    today_str = now_athens.strftime("%Y-%m-%d")
+    month_start = now_athens.strftime("%Y-%m-01")
+    year_str = now_athens.strftime("%Y")
+
+    # 1. Overview (Live Power, Today, Month, Year, Lifetime)
+    ov_resp = requests.get(f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/overview", headers=headers, timeout=20)
+    ov_resp.raise_for_status()
+    ov = ov_resp.json().get("overview") or ov_resp.json()
+
+    cur_power_w = float((ov.get("currentPower") or {}).get("power", 0) or 0)
+    today_wh = float((ov.get("lastDayData") or {}).get("energy", 0) or 0)
+    month_wh = float((ov.get("lastMonthData") or {}).get("energy", 0) or 0)
+    year_wh = float((ov.get("lastYearData") or {}).get("energy", 0) or 0)
+    life_wh = float((ov.get("lifeTimeData") or {}).get("energy", 0) or 0)
+
+    # 2. Ημερήσια παραγωγή τρέχοντος μήνα (DAY)
+    daily_list = []
+    try:
+        d_resp = requests.get(
+            f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+            params={"startDate": month_start, "endDate": today_str, "timeUnit": "DAY"},
+            headers=headers,
+            timeout=20,
+        )
+        if d_resp.status_code == 200:
+            vals = ((d_resp.json().get("energy") or {}).get("values")) or []
+            for v in vals:
+                dt = str(v.get("date", ""))[:10]
+                wh = float(v.get("value") or 0)
+                daily_list.append({"date": dt, "kwh": round(wh / 1000.0, 2)})
+    except Exception as e:
+        print("Σφάλμα SolarEdge daily:", e)
+
+    # 3. Μηνιαία παραγωγή τρέχοντος έτους + προηγούμενων 4 ετών για Σύγκριση Ετών
+    monthly_list = []
+    monthly_by_year = {}
+    start_yr = int(year_str) - 4
+    try:
+        m_resp = requests.get(
+            f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+            params={"startDate": f"{start_yr}-01-01", "endDate": today_str, "timeUnit": "MONTH"},
+            headers=headers,
+            timeout=20,
+        )
+        if m_resp.status_code == 200:
+            vals = ((m_resp.json().get("energy") or {}).get("values")) or []
+            for v in vals:
+                ym = str(v.get("date", ""))[:7]  # YYYY-MM
+                kwh = round(float(v.get("value") or 0) / 1000.0, 1)
+                if len(ym) == 7:
+                    yr_k, mo_k = ym.split("-")
+                    monthly_by_year.setdefault(yr_k, {})[int(mo_k)] = kwh
+                    if yr_k == year_str:
+                        monthly_list.append({"month": ym, "kwh": kwh})
+    except Exception as e:
+        print("Σφάλμα SolarEdge monthly_by_year:", e)
+
+    # 4. Συνολική παραγωγή ανά έτος από το 2012 μέχρι σήμερα (YEAR)
+    yearly_list = []
+    try:
+        y_resp = requests.get(
+            f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+            params={"startDate": "2012-10-01", "endDate": today_str, "timeUnit": "YEAR"},
+            headers=headers,
+            timeout=20,
+        )
+        if y_resp.status_code == 200:
+            vals = ((y_resp.json().get("energy") or {}).get("values")) or []
+            for v in vals:
+                yr = str(v.get("date", ""))[:4]
+                kwh = round(float(v.get("value") or 0) / 1000.0, 1)
+                if yr:
+                    yearly_list.append({"year": yr, "kwh": kwh})
+    except Exception as e:
+        print("Σφάλμα SolarEdge yearly:", e)
+
+    return {
+        "site_id": SOLAREDGE_SITE_ID,
+        "name": "Koutsokostas Stavros — Στέγη (9,9 kWp)",
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "current_power_kw": round(cur_power_w / 1000.0, 2),
+        "today_kwh": round(today_wh / 1000.0, 2),
+        "month_kwh": round(month_wh / 1000.0, 1),
+        "year_kwh": round(year_wh / 1000.0, 1),
+        "lifetime_mwh": round(life_wh / 1_000_000.0, 2),
+        "history": {
+            "daily": daily_list,
+            "monthly": monthly_list,
+            "yearly": yearly_list,
+            "monthly_by_year": monthly_by_year,
+        },
+    }
+
+
 def main():
     db = init_firebase()
     solis_data = fetch_solis_data()
     db.collection("parks").document("solis_500kw").set(solis_data, merge=True)
     evaluate_and_notify_telegram(db, solis_data)
-    print(f"OK: {solis_data['total_pac_kw']} kW | {solis_data['total_etoday_kwh']} kWh")
+    print(f"OK Solis: {solis_data['total_pac_kw']} kW | {solis_data['total_etoday_kwh']} kWh")
+
+    try:
+        se_data = fetch_solaredge_home_data(db)
+        if se_data:
+            db.collection("parks").document("solaredge_home").set(se_data, merge=True)
+            print(f"OK SolarEdge 18760: {se_data['current_power_kw']} kW | {se_data['today_kwh']} kWh")
+    except Exception as e:
+        print(f"Σφάλμα SolarEdge sync: {e}")
 
 
 if __name__ == "__main__":
