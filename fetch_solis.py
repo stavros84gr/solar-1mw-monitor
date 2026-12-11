@@ -25,6 +25,23 @@ TELEGRAM_CHAT_ID   = os.environ.get("TELEGRAM_CHAT_ID", "-5522210533")
 
 ATHENS_TZ = ZoneInfo("Europe/Athens")
 
+# Τα 5 αποκλειστικά Serial Numbers του πάρκου KOUTSOKOSTAS STAVROS (Solis 499,8 kWp)
+ALLOWED_SOLIS_SNS = {
+    "110212214280015",  # Solis-1
+    "110212218310004",  # Solis-2
+    "118212232100007",  # Solis-3
+    "110212219040011",  # Solis-4
+    "110212219040016",  # Solis-5
+}
+
+SOLIS_LABELS = {
+    "110212214280015": "Solis-1",
+    "110212218310004": "Solis-2",
+    "118212232100007": "Solis-3",
+    "110212219040011": "Solis-4",
+    "110212219040016": "Solis-5",
+}
+
 
 def init_firebase():
     if not firebase_admin._apps:
@@ -80,24 +97,27 @@ def fetch_solis_data():
     month_str = now_athens.strftime("%Y-%m")
     year_str = now_athens.strftime("%Y")
 
-    # 1. Λίστα Inverters Πάρκου (χωρίς περιορισμό stationId αν δεν έχει οριστεί στο Secret)
-    inv_payload = {"pageNo": 1, "pageSize": 20}
-    if PLANT_ID:
-        inv_payload["stationId"] = PLANT_ID
-    inv_res = solis_post("/v1/api/inverterList", inv_payload)
-    records = ((inv_res.get("data") or {}).get("page") or {}).get("records") or []
-
-    # Αν δεν πέρασε stationId από το περιβάλλον, το παίρνουμε αυτόματα από τον 1ο inverter
-    detected_station_id = PLANT_ID or (str(records[0].get("stationId", "")) if records else "")
+    # 1. Λίστα Inverters Πάρκου (κρατάμε αποκλειστικά τα 5 SN του πάρκου KOUTSOKOSTAS)
+    inv_res = solis_post("/v1/api/inverterList", {"pageNo": 1, "pageSize": 50})
+    data_obj = inv_res.get("data") or {}
+    records = (data_obj.get("page") or {}).get("records") or []
 
     inverters = []
     total_pac_kw = 0.0
     total_etoday_kwh = 0.0
     total_emonth_kwh = 0.0
     online_count = 0
+    real_station_id = None
 
     for r in records:
-        state = int(r.get("state", 0))
+        sn = str(r.get("sn", "")).strip()
+        if sn not in ALLOWED_SOLIS_SNS:
+            continue
+
+        if not real_station_id and r.get("stationId"):
+            real_station_id = str(r.get("stationId"))
+
+        state = int(r.get("state", 0) or 0)
         is_online = (state == 1)
         if is_online:
             online_count += 1
@@ -112,8 +132,8 @@ def fetch_solis_data():
         total_emonth_kwh += emonth_kwh
 
         inverters.append({
-            "sn": str(r.get("sn", "")),
-            "name": str(r.get("name", f"Inverter {r.get('sn', '')[-3:]}")),
+            "sn": sn,
+            "name": SOLIS_LABELS.get(sn, f"Solis-{sn[-3:]}"),
             "online": is_online,
             "state": state,
             "pac_kw": pac_kw,
@@ -122,29 +142,32 @@ def fetch_solis_data():
             "temp_c": temp_c,
         })
 
-    # 2. Ιστορικό Παραγωγής (Ημέρα / Μήνας / Έτος)
+    # Ταξινόμηση στη σειρά Solis-1 .. Solis-5
+    inverters.sort(key=lambda x: x["name"])
+
+    # 2. Ιστορικό Παραγωγής (Ημέρα / Μήνας / Έτος) με το πραγματικό stationId
     daily_list, monthly_list, yearly_list = [], [], []
-    if detected_station_id:
-        try:
-            d_res = solis_post("/v1/api/stationMonth", {"id": detected_station_id, "month": month_str})
-            for item in (d_res.get("data") or []):
-                daily_list.append({"date": item.get("dateStr", ""), "kwh": round(float(item.get("energy", 0) or 0), 1)})
-        except Exception as e:
-            print("Σφάλμα stationMonth:", e)
+    target_station = real_station_id or PLANT_ID
+    try:
+        d_res = solis_post("/v1/api/stationMonth", {"id": target_station, "month": month_str})
+        for item in (d_res.get("data") or []):
+            daily_list.append({"date": item.get("dateStr", ""), "kwh": round(float(item.get("energy", 0) or 0), 1)})
+    except Exception as e:
+        print("Σφάλμα stationMonth:", e)
 
-        try:
-            m_res = solis_post("/v1/api/stationYear", {"id": detected_station_id, "year": year_str})
-            for item in (m_res.get("data") or []):
-                monthly_list.append({"month": item.get("dateStr", ""), "kwh": round(float(item.get("energy", 0) or 0), 1)})
-        except Exception as e:
-            print("Σφάλμα stationYear:", e)
+    try:
+        m_res = solis_post("/v1/api/stationYear", {"id": target_station, "year": year_str})
+        for item in (m_res.get("data") or []):
+            monthly_list.append({"month": item.get("dateStr", ""), "kwh": round(float(item.get("energy", 0) or 0), 1)})
+    except Exception as e:
+        print("Σφάλμα stationYear:", e)
 
-        try:
-            y_res = solis_post("/v1/api/stationAll", {"id": detected_station_id})
-            for item in (y_res.get("data") or []):
-                yearly_list.append({"year": str(item.get("year", "")), "kwh": round(float(item.get("energy", 0) or 0), 1)})
-        except Exception as e:
-            print("Σφάλμα stationAll:", e)
+    try:
+        y_res = solis_post("/v1/api/stationAll", {"id": target_station})
+        for item in (y_res.get("data") or []):
+            yearly_list.append({"year": str(item.get("year", "")), "kwh": round(float(item.get("energy", 0) or 0), 1)})
+    except Exception as e:
+        print("Σφάλμα stationAll:", e)
 
     return {
         "updated_at": datetime.now(timezone.utc).isoformat(),
