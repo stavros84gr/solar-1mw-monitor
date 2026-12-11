@@ -302,12 +302,14 @@ def get_solaredge_access_token(db) -> str:
     ).decode("utf-8")
     headers = {
         "Authorization": f"Basic {basic_auth}",
+        "X-API-Key": SOLAREDGE_CLIENT_ID,
         "Content-Type": "application/x-www-form-urlencoded",
     }
 
     if refresh_token:
         resp = requests.post(
             SOLAREDGE_TOKEN_URL,
+            params={"apikey": SOLAREDGE_CLIENT_ID},
             data={
                 "grant_type": "refresh_token",
                 "refresh_token": refresh_token,
@@ -327,6 +329,7 @@ def get_solaredge_access_token(db) -> str:
     if SOLAREDGE_INITIAL_CODE and not stored.get("initial_code_used"):
         resp = requests.post(
             SOLAREDGE_TOKEN_URL,
+            params={"apikey": SOLAREDGE_CLIENT_ID},
             data={
                 "grant_type": "authorization_code",
                 "code": SOLAREDGE_INITIAL_CODE,
@@ -359,7 +362,11 @@ def fetch_solaredge_home_data(db):
         print("SolarEdge: Δεν υπάρχει έγκυρο access token.")
         return None
 
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "X-API-Key": SOLAREDGE_CLIENT_ID,
+        "Accept": "application/json",
+    }
     now_athens = datetime.now(ATHENS_TZ)
     today_str = now_athens.strftime("%Y-%m-%d")
     month_start = now_athens.strftime("%Y-%m-01")
