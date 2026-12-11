@@ -20,15 +20,15 @@ SOLIS_KEY_SECRET = os.environ.get("SOLIS_KEY_SECRET", "")
 PLANT_ID         = os.environ.get("SOLIS_PLANT_ID", "")
 
 # Ρυθμίσεις Telegram (@kouva_energy_bot -> Ομάδα KouVa Energy Alerts)
-TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "9094344642:AAE3gkWPtUF1OxubvnzZOFuW4u-AS17N7o0")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID   = os.environ.get("TELEGRAM_CHAT_ID", "-5522210533")
 
 # Ρυθμίσεις SolarEdge ONE v2 (Οικιακό Φ/Β Στέγης 9,9 kW — Πενταπλάτανος)
 SOLAREDGE_SITE_ID       = "18760"
-SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
-SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
+SOLAREDGE_CLIENT_ID     = os.environ.get("SOLAREDGE_CLIENT_ID", "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68")
+SOLAREDGE_CLIENT_SECRET = os.environ.get("SOLAREDGE_CLIENT_SECRET", "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA=")
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
-SOLAREDGE_INITIAL_CODE  = "ΕΠΙΚΟΛΛΗΣΕ_ΕΔΩ_ΤΟ_ΝΕΟ_CODE"
+SOLAREDGE_INITIAL_CODE  = ""
 SOLAREDGE_TOKEN_URL     = "https://monitoringapi.solaredge.com/v2/oauth2/token"
 SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
 
@@ -330,7 +330,7 @@ def get_solaredge_access_token(db) -> str:
             return tok.get("access_token", "")
 
     # Πρώτη φορά: ανταλλαγή του authorization_code με μόνιμο refresh_token
-    if SOLAREDGE_INITIAL_CODE and SOLAREDGE_INITIAL_CODE != "ΕΠΙΚΟΛΛΗΣΕ_ΕΔΩ_ΤΟ_ΝΕΟ_CODE" and not stored.get("initial_code_used"):
+    if SOLAREDGE_INITIAL_CODE and not stored.get("initial_code_used"):
         clean_code = SOLAREDGE_INITIAL_CODE.strip()
         if "code=" in clean_code:
             clean_code = clean_code.split("code=", 1)[1].split("&", 1)[0]
