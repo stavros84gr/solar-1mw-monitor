@@ -28,7 +28,7 @@ SOLAREDGE_SITE_ID       = "18760"
 SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
 SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
-SOLAREDGE_INITIAL_CODE  = "?code=y8ZD33m4ZCcN3MmVPgG1eYP7F2mIFwmX&site_id=18760"
+SOLAREDGE_INITIAL_CODE  = "https://stavros84gr.github.io/solar-1mw-monitor/?code=bRBeY3iIwV7B3xPfB5RLEOpMALNvR88H&site_id=18760"
 SOLAREDGE_TOKEN_URL     = "https://monitoringapi.solaredge.com/v2/oauth2/token"
 SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
 
@@ -326,11 +326,14 @@ def get_solaredge_access_token(db) -> str:
 
     # Πρώτη φορά: ανταλλαγή του authorization_code με μόνιμο refresh_token
     if SOLAREDGE_INITIAL_CODE and SOLAREDGE_INITIAL_CODE != "ΕΠΙΚΟΛΛΗΣΕ_ΕΔΩ_ΤΟ_ΝΕΟ_CODE" and not stored.get("initial_code_used"):
+        clean_code = SOLAREDGE_INITIAL_CODE.strip()
+        if "code=" in clean_code:
+            clean_code = clean_code.split("code=", 1)[1].split("&", 1)[0]
         resp = requests.post(
             SOLAREDGE_TOKEN_URL,
             json={
                 "grant_type": "authorization_code",
-                "code": SOLAREDGE_INITIAL_CODE,
+                "code": clean_code,
                 "redirect_uri": SOLAREDGE_REDIRECT_URI,
                 "client_id": SOLAREDGE_CLIENT_ID,
                 "client_secret": SOLAREDGE_CLIENT_SECRET,
