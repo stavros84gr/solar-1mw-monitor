@@ -244,7 +244,7 @@
     </section>
 
     <!-- NAVIGATION TABS -->
-    <div class="flex gap-2 border-b border-slate-800 pb-3">
+    <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
       <button onclick="switchTab('parks')" id="tab-parks"
         class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
         Πάρκα & Inverters
@@ -252,6 +252,10 @@
       <button onclick="switchTab('finance')" id="tab-finance"
         class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer">
         Εκκαθαρίσεις Optimus / ΔΑΠΕΕΠ
+      </button>
+      <button onclick="switchTab('solaredge')" id="tab-solaredge"
+        class="hidden px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer flex items-center gap-1.5">
+        <span>🏠</span> Στέγη 9,9 kW (SolarEdge)
       </button>
     </div>
 
@@ -472,6 +476,10 @@
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
                 Έτος
               </button>
+              <button onclick="setSolisChartMode('compare')" id="btn-solis-compare"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                📊 Σύγκριση Ετών
+              </button>
             </div>
           </div>
           <div class="h-64 w-full">
@@ -666,6 +674,75 @@
       </div>
     </div>
 
+    <!-- TAB 3: HOME ROOFTOP PV (SOLAREDGE 9.9 kWp — ADMIN ONLY) -->
+    <div id="view-solaredge" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-base font-bold text-white">🏠 Οικιακό Φ/Β Στέγης — SolarEdge (9,9 kWp)</h2>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">Site ID: 18760</span>
+            </div>
+            <p id="se-updated-text" class="text-xs text-slate-400 mt-0.5">Πενταπλάτανος Γιαννιτσών • Εγκατάσταση: Οκτ 2012 • Ιδιωτικό (Ορατό μόνο σε σένα)</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-right">
+            <div class="bg-slate-950/70 px-3.5 py-2 rounded-xl border border-slate-800">
+              <span class="text-[10px] text-slate-400 block uppercase">Ισχύς Τώρα</span>
+              <strong id="se-pac" class="text-sm text-amber-400">0.00 kW</strong>
+            </div>
+            <div class="bg-slate-950/70 px-3.5 py-2 rounded-xl border border-slate-800">
+              <span class="text-[10px] text-slate-400 block uppercase">Σήμερα</span>
+              <strong id="se-today" class="text-sm text-emerald-400">0.0 kWh</strong>
+            </div>
+            <div class="bg-slate-950/70 px-3.5 py-2 rounded-xl border border-slate-800">
+              <span class="text-[10px] text-slate-400 block uppercase">Μήνας</span>
+              <strong id="se-month" class="text-sm text-sky-400">0.0 kWh</strong>
+            </div>
+            <div class="bg-slate-950/70 px-3.5 py-2 rounded-xl border border-slate-800">
+              <span class="text-[10px] text-slate-400 block uppercase">Σύνολο (2012+)</span>
+              <strong id="se-lifetime" class="text-sm text-purple-400">0.00 MWh</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- SOLAREDGE HISTORY & YEAR-OVER-YEAR COMPARISON CHART -->
+        <div class="p-5 bg-slate-900/60">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-white">Ιστορικό & Συγκριτική Ανάλυση Ετών (SolarEdge)</h3>
+              <p id="se-chart-subtitle" class="text-xs text-slate-400">Σύγκριση μηνιαίας παραγωγής ανά έτος (kWh)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button onclick="setSolarEdgeChartMode('daily')" id="btn-se-daily"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Ημέρα
+              </button>
+              <button onclick="setSolarEdgeChartMode('monthly')" id="btn-se-monthly"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Μήνας
+              </button>
+              <button onclick="setSolarEdgeChartMode('yearly')" id="btn-se-yearly"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                Έτος (2012+)
+              </button>
+              <button onclick="setSolarEdgeChartMode('compare')" id="btn-se-compare"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
+                📊 Σύγκριση Ετών
+              </button>
+            </div>
+          </div>
+          <div class="h-72 w-full">
+            <canvas id="solarEdgeHistoryChart"></canvas>
+          </div>
+          <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap justify-between gap-2 text-xs text-slate-400">
+            <span>Σύνολο επιλογής: <strong id="se-chart-sum" class="text-white">0 kWh</strong></span>
+            <span>Μέσος όρος: <strong id="se-chart-avg" class="text-amber-400">0 kWh</strong></span>
+            <span>Εκτ. Έσοδα Στέγης (0,495 €/kWh): <strong id="se-chart-eur" class="text-emerald-400">0,00 €</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- FIREBASE & APPLICATION LOGIC -->
@@ -689,12 +766,15 @@
 
     const ADMIN_EMAIL = "stavros84@gmail.com";
     let latestSolisData = null;
+    let latestSolarEdgeData = null;
     let allSettlements = [];
     let loginLogsList = [];
     let pendingParsedRecords = [];
     let financeChartInstance = null;
     let solisHistoryChartInstance = null;
+    let solarEdgeChartInstance = null;
     let solisChartMode = "daily";
+    let solarEdgeChartMode = "compare";
     let siteMapMode = "cad";
     let photoRealEnabled = false;
     let selectedInverterSuffix = "007";
@@ -823,6 +903,7 @@
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("dashboard-screen").classList.remove("hidden");
       document.getElementById("admin-logs-btn").classList.remove("hidden");
+      document.getElementById("tab-solaredge").classList.remove("hidden");
       const wb = document.getElementById("welcome-user-badge");
       if (wb) { wb.textContent = "👋 Καλώς ήρθες, Σταύρο!"; wb.classList.remove("hidden"); }
       document.getElementById("last-updated-text").textContent = "Preview Mode • Κάτοψη & Inverters";
@@ -870,6 +951,36 @@
       renderSolisDashboard(latestSolisData);
       renderSolisHistoryChart();
       renderInteractiveSiteMap();
+
+      latestSolarEdgeData = {
+        current_power_kw: 0.0,
+        today_kwh: 11.46,
+        month_kwh: 112.4,
+        year_kwh: 12480.0,
+        lifetime_mwh: 184.6,
+        history: {
+          daily: [
+            { date: "2026-12-09", kwh: 14.8 }, { date: "2026-12-10", kwh: 9.2 }, { date: "2026-12-11", kwh: 11.46 }
+          ],
+          monthly: [
+            { month: "2026-01", kwh: 540 }, { month: "2026-02", kwh: 720 }, { month: "2026-03", kwh: 1120 },
+            { month: "2026-04", kwh: 1290 }, { month: "2026-05", kwh: 1480 }, { month: "2026-06", kwh: 1560 },
+            { month: "2026-07", kwh: 1690 }, { month: "2026-08", kwh: 1580 }, { month: "2026-09", kwh: 1240 },
+            { month: "2026-10", kwh: 890 }, { month: "2026-11", kwh: 560 }, { month: "2026-12", kwh: 112.4 }
+          ],
+          yearly: [
+            { year: "2022", kwh: 13120 }, { year: "2023", kwh: 12890 }, { year: "2024", kwh: 13540 },
+            { year: "2025", kwh: 12980 }, { year: "2026", kwh: 12480 }
+          ],
+          monthly_by_year: {
+            "2024": { 1: 580, 2: 760, 3: 1180, 4: 1340, 5: 1520, 6: 1610, 7: 1740, 8: 1630, 9: 1290, 10: 930, 11: 610, 12: 490 },
+            "2025": { 1: 520, 2: 690, 3: 1090, 4: 1260, 5: 1450, 6: 1530, 7: 1660, 8: 1540, 9: 1210, 10: 870, 11: 540, 12: 460 },
+            "2026": { 1: 540, 2: 720, 3: 1120, 4: 1290, 5: 1480, 6: 1560, 7: 1690, 8: 1580, 9: 1240, 10: 890, 11: 560, 12: 112.4 }
+          }
+        }
+      };
+      renderSolarEdgeDashboard(latestSolarEdgeData);
+      renderSolarEdgeChart();
 
       // Demo εκκαθαρίσεις και για τα 2 πάρκα στο Preview ώστε να δοκιμάσεις το φίλτρο
       allSettlements = [
@@ -933,6 +1044,7 @@
 
         const isAdmin = (user.email || "").toLowerCase() === ADMIN_EMAIL;
         document.getElementById("admin-logs-btn").classList.toggle("hidden", !isAdmin);
+        document.getElementById("tab-solaredge").classList.toggle("hidden", !isAdmin);
 
         startRealtimeListeners(isAdmin);
       } else {
@@ -1028,6 +1140,7 @@
     window.switchTab = (tab) => {
       document.getElementById("view-parks").classList.toggle("hidden", tab !== "parks");
       document.getElementById("view-finance").classList.toggle("hidden", tab !== "finance");
+      document.getElementById("view-solaredge").classList.toggle("hidden", tab !== "solaredge");
 
       document.getElementById("tab-parks").className = tab === "parks"
         ? "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
@@ -1036,6 +1149,13 @@
       document.getElementById("tab-finance").className = tab === "finance"
         ? "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
         : "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer";
+
+      const seTab = document.getElementById("tab-solaredge");
+      if (seTab && !seTab.classList.contains("hidden")) {
+        seTab.className = tab === "solaredge"
+          ? "px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer flex items-center gap-1.5"
+          : "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-400 hover:text-white border border-slate-800 transition cursor-pointer flex items-center gap-1.5";
+      }
     };
 
     function startRealtimeListeners(isAdmin = false) {
@@ -1046,6 +1166,15 @@
         renderSolisHistoryChart();
         renderInteractiveSiteMap();
       });
+
+      if (isAdmin) {
+        onSnapshot(doc(db, "parks", "solaredge_home"), (snap) => {
+          if (!snap.exists()) return;
+          latestSolarEdgeData = snap.data();
+          renderSolarEdgeDashboard(latestSolarEdgeData);
+          renderSolarEdgeChart();
+        });
+      }
 
       const finQuery = query(collection(db, "settlements"), orderBy("month", "desc"));
       onSnapshot(finQuery, (snap) => {
@@ -1445,7 +1574,7 @@
     // --- SOLIS HISTORY CHART ---
     window.setSolisChartMode = (mode) => {
       solisChartMode = mode;
-      ["daily", "monthly", "yearly"].forEach(m => {
+      ["daily", "monthly", "yearly", "compare"].forEach(m => {
         const btn = document.getElementById(`btn-solis-${m}`);
         if (!btn) return;
         btn.className = m === mode
@@ -1455,11 +1584,79 @@
       renderSolisHistoryChart();
     };
 
+    function buildYearComparisonDatasets(monthlyByYearMap, divider = 1) {
+      const palette = ["#64748b", "#38bdf8", "#a855f7", "#10b981", "#f59e0b"];
+      const years = Object.keys(monthlyByYearMap || {}).sort().slice(-5);
+      return years.map((yr, idx) => {
+        const moObj = monthlyByYearMap[yr] || {};
+        const data = [];
+        for (let m = 1; m <= 12; m++) {
+          const val = Number(moObj[m] || moObj[String(m)] || 0);
+          data.push(Number((val / divider).toFixed(2)));
+        }
+        return {
+          label: yr,
+          data,
+          backgroundColor: palette[idx % palette.length],
+          borderRadius: 4,
+          maxBarThickness: 18
+        };
+      });
+    }
+
     function renderSolisHistoryChart() {
       const canvas = document.getElementById("solisHistoryChart");
       if (!canvas) return;
       const history = latestSolisData?.history || {};
       const greekMonths = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιού", "Ιού", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+
+      if (solisChartMode === "compare") {
+        // Χτίζουμε monthly_by_year από το monthly_by_year (αν υπάρχει) ή από τις εκκαθαρίσεις Κουτσοκώστα + τρέχον έτος Solis
+        const byYear = JSON.parse(JSON.stringify(history.monthly_by_year || {}));
+        allSettlements.forEach(r => {
+          const p = String(r.park || "").toUpperCase();
+          if ((p.includes("KOUTSOKOSTAS") || p.includes("SOLIS")) && r.type === "Optimus Μηνιαία" && r.month) {
+            const [y, m] = r.month.split("-");
+            if (y && m) {
+              byYear[y] = byYear[y] || {};
+              byYear[y][parseInt(m, 10)] = Number(r.mwh || 0) * 1000;
+            }
+          }
+        });
+        (history.monthly || []).forEach(m => {
+          const [y, mo] = String(m.month || "").split("-");
+          if (y && mo) {
+            byYear[y] = byYear[y] || {};
+            byYear[y][parseInt(mo, 10)] = Number(m.kwh || 0);
+          }
+        });
+
+        const datasets = buildYearComparisonDatasets(byYear, 1000);
+        const totalMwh = datasets.reduce((sum, ds) => sum + ds.data.reduce((a, b) => a + b, 0), 0);
+        document.getElementById("solis-chart-subtitle").textContent = "Σύγκριση μηνιαίας παραγωγής ανά έτος (MWh)";
+        document.getElementById("solis-chart-sum").textContent = `${totalMwh.toLocaleString("el-GR", { maximumFractionDigits: 1 })} MWh`;
+        document.getElementById("solis-chart-avg").textContent = `${datasets.length} έτη`;
+        document.getElementById("solis-chart-eur").textContent = `${(totalMwh * 70).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+        if (solisHistoryChartInstance) solisHistoryChartInstance.destroy();
+        solisHistoryChartInstance = new Chart(canvas, {
+          type: "bar",
+          data: { labels: greekMonths, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true, labels: { color: "#cbd5e1", font: { size: 11 } } },
+              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString("el-GR")} MWh` } }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} MWh` } }
+            }
+          }
+        });
+        return;
+      }
 
       let labels = [];
       let values = [];
@@ -1551,6 +1748,123 @@
                 callback: (v) => `${v} ${unit}`
               }
             }
+          }
+        }
+      });
+    }
+
+    // --- SOLAREDGE HOME ROOFTOP DASHBOARD & CHART ---
+    function renderSolarEdgeDashboard(data) {
+      if (!data) return;
+      const upd = data.updated_at ? new Date(data.updated_at).toLocaleString("el-GR") : "Αναμονή συγχρονισμού";
+      const updEl = document.getElementById("se-updated-text");
+      if (updEl) updEl.textContent = `Πενταπλάτανος Γιαννιτσών • Εγκατάσταση: Οκτ 2012 • Ενημέρωση: ${upd}`;
+
+      document.getElementById("se-pac").textContent = `${Number(data.current_power_kw || 0).toFixed(2)} kW`;
+      document.getElementById("se-today").textContent = `${Number(data.today_kwh || 0).toFixed(2)} kWh`;
+      document.getElementById("se-month").textContent = `${Number(data.month_kwh || 0).toFixed(1)} kWh`;
+      document.getElementById("se-lifetime").textContent = `${Number(data.lifetime_mwh || 0).toFixed(2)} MWh`;
+    }
+
+    window.setSolarEdgeChartMode = (mode) => {
+      solarEdgeChartMode = mode;
+      ["daily", "monthly", "yearly", "compare"].forEach(m => {
+        const btn = document.getElementById(`btn-se-${m}`);
+        if (!btn) return;
+        btn.className = m === mode
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      });
+      renderSolarEdgeChart();
+    };
+
+    function renderSolarEdgeChart() {
+      const canvas = document.getElementById("solarEdgeHistoryChart");
+      if (!canvas) return;
+      const history = latestSolarEdgeData?.history || {};
+      const greekMonths = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιού", "Ιού", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+      const FIT_RATE = 0.495; // Τιμή πώλησης 2012 στέγης (0,495 €/kWh)
+
+      if (solarEdgeChartMode === "compare") {
+        const datasets = buildYearComparisonDatasets(history.monthly_by_year || {}, 1);
+        const totalKwh = datasets.reduce((sum, ds) => sum + ds.data.reduce((a, b) => a + b, 0), 0);
+        document.getElementById("se-chart-subtitle").textContent = "Σύγκριση μηνιαίας παραγωγής ανά έτος (kWh)";
+        document.getElementById("se-chart-sum").textContent = `${totalKwh.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+        document.getElementById("se-chart-avg").textContent = `${datasets.length} έτη`;
+        document.getElementById("se-chart-eur").textContent = `${(totalKwh * FIT_RATE).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+        if (solarEdgeChartInstance) solarEdgeChartInstance.destroy();
+        solarEdgeChartInstance = new Chart(canvas, {
+          type: "bar",
+          data: { labels: greekMonths, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: true, labels: { color: "#cbd5e1", font: { size: 11 } } },
+              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString("el-GR")} kWh` } }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} kWh` } }
+            }
+          }
+        });
+        return;
+      }
+
+      let labels = [];
+      let values = [];
+      let barColor = "#10b981";
+      let subtitle = "";
+
+      if (solarEdgeChartMode === "daily") {
+        const list = history.daily || [];
+        labels = list.map(d => String(d.date || "").slice(5).split("-").reverse().join("/"));
+        values = list.map(d => Number(d.kwh || 0));
+        barColor = "#10b981";
+        subtitle = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
+      } else if (solarEdgeChartMode === "monthly") {
+        const list = history.monthly || [];
+        labels = list.map(m => {
+          const idx = parseInt(String(m.month || "").split("-")[1], 10) - 1;
+          return greekMonths[idx] || m.month;
+        });
+        values = list.map(m => Number(m.kwh || 0));
+        barColor = "#38bdf8";
+        subtitle = "Μηνιαία παραγωγή τρέχοντος έτους (kWh)";
+      } else {
+        const list = history.yearly || [];
+        labels = list.map(y => String(y.year));
+        values = list.map(y => Number(y.kwh || 0));
+        barColor = "#eab308";
+        subtitle = "Ετήσια παραγωγή στέγης από το 2012 (kWh)";
+      }
+
+      const totalKwh = values.reduce((a, b) => a + b, 0);
+      const avgKwh = values.length > 0 ? totalKwh / values.length : 0;
+      document.getElementById("se-chart-subtitle").textContent = subtitle;
+      document.getElementById("se-chart-sum").textContent = `${totalKwh.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      document.getElementById("se-chart-avg").textContent = `${avgKwh.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      document.getElementById("se-chart-eur").textContent = `${(totalKwh * FIT_RATE).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+      if (solarEdgeChartInstance) solarEdgeChartInstance.destroy();
+      solarEdgeChartInstance = new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{ label: "Παραγωγή (kWh)", data: values, backgroundColor: barColor, borderRadius: 6, maxBarThickness: 42 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y.toLocaleString("el-GR")} kWh` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} kWh` } }
           }
         }
       });
