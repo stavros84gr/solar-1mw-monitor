@@ -28,11 +28,8 @@ SOLAREDGE_SITE_ID       = "18760"
 SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
 SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
-SOLAREDGE_INITIAL_CODE  = "qT4ywxCuW2KzvhzlAzT0kv3zQnk2qiPh"
-SOLAREDGE_TOKEN_URLS    = [
-    "https://connect.solaredge.com/oauth/token",
-    "https://monitoringapi.solaredge.com/v2/oauth/token",
-]
+SOLAREDGE_INITIAL_CODE  = "?code=y8ZD33m4ZCcN3MmVPgG1eYP7F2mIFwmX&site_id=18760"
+SOLAREDGE_TOKEN_URL     = "https://monitoringapi.solaredge.com/v2/oauth2/token"
 SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
 
 ATHENS_TZ = ZoneInfo("Europe/Athens")
@@ -305,55 +302,53 @@ def get_solaredge_access_token(db) -> str:
     ).decode("utf-8")
     headers = {
         "Authorization": f"Basic {basic_auth}",
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type": "application/json",
         "Accept": "application/json",
     }
 
     if refresh_token:
-        for t_url in SOLAREDGE_TOKEN_URLS:
-            resp = requests.post(
-                t_url,
-                data={
-                    "grant_type": "refresh_token",
-                    "refresh_token": refresh_token,
-                    "client_id": SOLAREDGE_CLIENT_ID,
-                    "client_secret": SOLAREDGE_CLIENT_SECRET,
-                },
-                headers=headers,
-                timeout=20,
-            )
-            if resp.status_code == 200:
-                tok = resp.json()
-                new_rt = tok.get("refresh_token") or refresh_token
-                oauth_ref.set({"refresh_token": new_rt, "updated_at": datetime.now(timezone.utc).isoformat()}, merge=True)
-                return tok.get("access_token", "")
+        resp = requests.post(
+            SOLAREDGE_TOKEN_URL,
+            json={
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
+            },
+            headers=headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            tok = resp.json()
+            new_rt = tok.get("refresh_token") or refresh_token
+            oauth_ref.set({"refresh_token": new_rt, "updated_at": datetime.now(timezone.utc).isoformat()}, merge=True)
+            return tok.get("access_token", "")
 
     # Πρώτη φορά: ανταλλαγή του authorization_code με μόνιμο refresh_token
-    if SOLAREDGE_INITIAL_CODE and not stored.get("initial_code_used"):
-        for t_url in SOLAREDGE_TOKEN_URLS:
-            resp = requests.post(
-                t_url,
-                data={
-                    "grant_type": "authorization_code",
-                    "code": SOLAREDGE_INITIAL_CODE,
-                    "redirect_uri": SOLAREDGE_REDIRECT_URI,
-                    "client_id": SOLAREDGE_CLIENT_ID,
-                    "client_secret": SOLAREDGE_CLIENT_SECRET,
-                },
-                headers=headers,
-                timeout=20,
-            )
-            if resp.status_code == 200:
-                tok = resp.json()
-                new_rt = tok.get("refresh_token", "")
-                oauth_ref.set({
-                    "refresh_token": new_rt,
-                    "initial_code_used": True,
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }, merge=True)
-                return tok.get("access_token", "")
-            else:
-                print(f"Σφάλμα SolarEdge OAuth [{t_url}] ({resp.status_code}): {resp.text[:300]}")
+    if SOLAREDGE_INITIAL_CODE and SOLAREDGE_INITIAL_CODE != "ΕΠΙΚΟΛΛΗΣΕ_ΕΔΩ_ΤΟ_ΝΕΟ_CODE" and not stored.get("initial_code_used"):
+        resp = requests.post(
+            SOLAREDGE_TOKEN_URL,
+            json={
+                "grant_type": "authorization_code",
+                "code": SOLAREDGE_INITIAL_CODE,
+                "redirect_uri": SOLAREDGE_REDIRECT_URI,
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
+            },
+            headers=headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            tok = resp.json()
+            new_rt = tok.get("refresh_token", "")
+            oauth_ref.set({
+                "refresh_token": new_rt,
+                "initial_code_used": True,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }, merge=True)
+            return tok.get("access_token", "")
+        else:
+            print(f"Σφάλμα SolarEdge OAuth ({resp.status_code}): {resp.text[:300]}")
 
     return ""
 
@@ -367,7 +362,6 @@ def fetch_solaredge_home_data(db):
 
     headers = {
         "Authorization": f"Bearer {token}",
-        "X-API-Key": SOLAREDGE_CLIENT_ID,
         "Accept": "application/json",
     }
     now_athens = datetime.now(ATHENS_TZ)
