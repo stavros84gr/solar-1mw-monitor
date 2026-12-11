@@ -28,7 +28,7 @@ SOLAREDGE_SITE_ID       = "18760"
 SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
 SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
-SOLAREDGE_INITIAL_CODE  = "732QXfHDTYDbELd8yAkcTM481ESSeozW"
+SOLAREDGE_INITIAL_CODE  = "0rbyvWXYDKOgyI6l3joeQuqURLQslo4g"
 SOLAREDGE_TOKEN_URL     = "https://connect.solaredge.com/oauth/token"
 SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
 
