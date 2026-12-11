@@ -28,7 +28,7 @@ SOLAREDGE_SITE_ID       = "18760"
 SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
 SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
-SOLAREDGE_INITIAL_CODE  = "0rbyvWXYDKOgyI6l3joeQuqURLQslo4g"
+SOLAREDGE_INITIAL_CODE  = "6K2hi9gtACBgP3OaSbobyJIXH6Y70yM8"
 SOLAREDGE_TOKEN_URL     = "https://monitoringapi.solaredge.com/oauth/token"
 SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
 
@@ -308,7 +308,12 @@ def get_solaredge_access_token(db) -> str:
     if refresh_token:
         resp = requests.post(
             SOLAREDGE_TOKEN_URL,
-            data={"grant_type": "refresh_token", "refresh_token": refresh_token},
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
+            },
             headers=headers,
             timeout=20,
         )
@@ -326,6 +331,8 @@ def get_solaredge_access_token(db) -> str:
                 "grant_type": "authorization_code",
                 "code": SOLAREDGE_INITIAL_CODE,
                 "redirect_uri": SOLAREDGE_REDIRECT_URI,
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
             },
             headers=headers,
             timeout=20,
