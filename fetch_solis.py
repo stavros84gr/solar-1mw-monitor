@@ -199,6 +199,11 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
     hour = now_athens.hour
     today_str = now_athens.strftime("%Y-%m-%d")
     is_daylight = 8 <= hour <= 17
+    is_evening_summary_window = (hour == 20 and now_athens.minute >= 15) or (hour == 21 and now_athens.minute < 15)
+
+    # Δεν καταναλώνουμε Firestore reads εκτός ωρών ελέγχου βλαβών & βραδινής σύνοψης
+    if not is_daylight and not is_evening_summary_window:
+        return
 
     meta_ref = db.collection("system_meta").document("telegram_alerts")
     meta_snap = meta_ref.get()
@@ -490,6 +495,12 @@ def fetch_solaredge_home_data(db):
 
 
 def main():
+    now_athens = datetime.now(ATHENS_TZ)
+    # Τις νυχτερινές ώρες (21:30 - 06:30) δεν χρειάζεται να ξοδεύουμε Firestore quota
+    if (now_athens.hour == 21 and now_athens.minute >= 30) or now_athens.hour >= 22 or now_athens.hour < 6:
+        print("Νυχτερινή εξοικονόμηση Firestore quota (21:30-06:30).")
+        return
+
     db = init_firebase()
     solis_data = fetch_solis_data()
     db.collection("parks").document("solis_500kw").set(solis_data, merge=True)
