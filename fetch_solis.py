@@ -28,7 +28,7 @@ SOLAREDGE_SITE_ID       = "18760"
 SOLAREDGE_CLIENT_ID     = "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68"
 SOLAREDGE_CLIENT_SECRET = "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA="
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
-SOLAREDGE_INITIAL_CODE  = "https://stavros84gr.github.io/solar-1mw-monitor/?code=bRBeY3iIwV7B3xPfB5RLEOpMALNvR88H&site_id=18760"
+SOLAREDGE_INITIAL_CODE  = "ΕΠΙΚΟΛΛΗΣΕ_ΕΔΩ_ΤΟ_ΝΕΟ_CODE"
 SOLAREDGE_TOKEN_URL     = "https://monitoringapi.solaredge.com/v2/oauth2/token"
 SOLAREDGE_API_BASE      = "https://monitoringapi.solaredge.com/v2"
 
@@ -375,29 +375,48 @@ def fetch_solaredge_home_data(db):
     # 1. Overview (Live Power, Today, Month, Year, Lifetime)
     ov_resp = requests.get(f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/overview", headers=headers, timeout=20)
     ov_resp.raise_for_status()
-    ov = ov_resp.json().get("overview") or ov_resp.json()
+    raw_ov = ov_resp.json()
+    ov = raw_ov.get("overview") or raw_ov
 
-    cur_power_w = float((ov.get("currentPower") or {}).get("power", 0) or 0)
-    today_wh = float((ov.get("lastDayData") or {}).get("energy", 0) or 0)
-    month_wh = float((ov.get("lastMonthData") or {}).get("energy", 0) or 0)
-    year_wh = float((ov.get("lastYearData") or {}).get("energy", 0) or 0)
-    life_wh = float((ov.get("lifeTimeData") or {}).get("energy", 0) or 0)
+    def pick_val(obj, *keys):
+        if not isinstance(obj, dict):
+            return 0.0
+        for k in keys:
+            if k in obj and obj[k] is not None:
+                v = obj[k]
+                if isinstance(v, dict):
+                    return float(v.get("power") or v.get("energy") or v.get("value") or 0)
+                return float(v or 0)
+        return 0.0
+
+    cur_power_w = pick_val(ov, "current_power", "currentPower", "power")
+    today_wh    = pick_val(ov, "last_day_data", "lastDayData", "today_energy", "todayEnergy")
+    month_wh    = pick_val(ov, "last_month_data", "lastMonthData", "month_energy", "monthEnergy")
+    year_wh     = pick_val(ov, "last_year_data", "lastYearData", "year_energy", "yearEnergy")
+    life_wh     = pick_val(ov, "life_time_data", "lifetime_data", "lifeTimeData", "lifetimeEnergy")
+
+    if life_wh == 0 and today_wh == 0:
+        print("SolarEdge Overview raw:", json.dumps(raw_ov)[:400])
 
     # 2. Ημερήσια παραγωγή τρέχοντος μήνα (DAY)
     daily_list = []
     try:
         d_resp = requests.get(
             f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-            params={"startDate": month_start, "endDate": today_str, "timeUnit": "DAY"},
+            params={"start_date": month_start, "end_date": today_str, "time_unit": "DAY",
+                    "startDate": month_start, "endDate": today_str, "timeUnit": "DAY"},
             headers=headers,
             timeout=20,
         )
         if d_resp.status_code == 200:
-            vals = ((d_resp.json().get("energy") or {}).get("values")) or []
+            d_json = d_resp.json()
+            vals = ((d_json.get("energy") or {}).get("values")) or d_json.get("values") or []
             for v in vals:
-                dt = str(v.get("date", ""))[:10]
-                wh = float(v.get("value") or 0)
+                dt = str(v.get("date") or v.get("timestamp") or "")[:10]
+                wh = float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0))
                 daily_list.append({"date": dt, "kwh": round(wh / 1000.0, 2)})
+        else:
+            print(f"SolarEdge daily ({d_resp.status_code}): {d_resp.text[:250]}")
     except Exception as e:
         print("Σφάλμα SolarEdge daily:", e)
 
@@ -408,20 +427,24 @@ def fetch_solaredge_home_data(db):
     try:
         m_resp = requests.get(
             f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-            params={"startDate": f"{start_yr}-01-01", "endDate": today_str, "timeUnit": "MONTH"},
+            params={"start_date": f"{start_yr}-01-01", "end_date": today_str, "time_unit": "MONTH",
+                    "startDate": f"{start_yr}-01-01", "endDate": today_str, "timeUnit": "MONTH"},
             headers=headers,
             timeout=20,
         )
         if m_resp.status_code == 200:
-            vals = ((m_resp.json().get("energy") or {}).get("values")) or []
+            m_json = m_resp.json()
+            vals = ((m_json.get("energy") or {}).get("values")) or m_json.get("values") or []
             for v in vals:
-                ym = str(v.get("date", ""))[:7]  # YYYY-MM
-                kwh = round(float(v.get("value") or 0) / 1000.0, 1)
+                ym = str(v.get("date") or v.get("timestamp") or "")[:7]  # YYYY-MM
+                kwh = round(float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0, 1)
                 if len(ym) == 7:
                     yr_k, mo_k = ym.split("-")
                     monthly_by_year.setdefault(yr_k, {})[int(mo_k)] = kwh
                     if yr_k == year_str:
                         monthly_list.append({"month": ym, "kwh": kwh})
+        else:
+            print(f"SolarEdge monthly ({m_resp.status_code}): {m_resp.text[:250]}")
     except Exception as e:
         print("Σφάλμα SolarEdge monthly_by_year:", e)
 
@@ -430,17 +453,21 @@ def fetch_solaredge_home_data(db):
     try:
         y_resp = requests.get(
             f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-            params={"startDate": "2012-10-01", "endDate": today_str, "timeUnit": "YEAR"},
+            params={"start_date": "2012-10-01", "end_date": today_str, "time_unit": "YEAR",
+                    "startDate": "2012-10-01", "endDate": today_str, "timeUnit": "YEAR"},
             headers=headers,
             timeout=20,
         )
         if y_resp.status_code == 200:
-            vals = ((y_resp.json().get("energy") or {}).get("values")) or []
+            y_json = y_resp.json()
+            vals = ((y_json.get("energy") or {}).get("values")) or y_json.get("values") or []
             for v in vals:
-                yr = str(v.get("date", ""))[:4]
-                kwh = round(float(v.get("value") or 0) / 1000.0, 1)
+                yr = str(v.get("date") or v.get("timestamp") or "")[:4]
+                kwh = round(float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0, 1)
                 if yr:
                     yearly_list.append({"year": yr, "kwh": kwh})
+        else:
+            print(f"SolarEdge yearly ({y_resp.status_code}): {y_resp.text[:250]}")
     except Exception as e:
         print("Σφάλμα SolarEdge yearly:", e)
 
