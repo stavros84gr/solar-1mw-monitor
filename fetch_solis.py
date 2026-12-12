@@ -462,11 +462,11 @@ def fetch_solaredge_home_data(db):
         print("Σφάλμα SolarEdge daily:", e)
     daily_list = [{"date": k, "kwh": daily_map[k]} for k in sorted(daily_map.keys())]
 
-    # Έλεγχος αν χρειάζεται ανανέωση των ιστορικών ετών (1η φορά ή ανά 6 ώρες)
+    # Έλεγχος αν χρειάζεται ανανέωση των ιστορικών ετών (1η φορά, αν λείπει monthly_by_year ή ανά 6 ώρες)
     prev_hist = prev_data.get("history") or {}
     need_hist_refresh = (
         len(prev_hist.get("yearly") or []) <= 1
-        or len(prev_hist.get("monthly_by_year") or {}) <= 1
+        or len(prev_hist.get("monthly_by_year") or {}) == 0
         or (now_athens.hour % 6 == 0 and now_athens.minute < 35)
     )
 
