@@ -164,6 +164,10 @@ def fetch_solis_data():
     except Exception as e:
         print("Σφάλμα stationMonth:", e)
 
+    # Αν η Solis επέστρεψε 0 στα inverter emonth, υπολογίζουμε το σύνολο του μήνα από το stationMonth
+    if total_emonth_kwh <= 0 and daily_list:
+        total_emonth_kwh = sum(d["kwh"] for d in daily_list)
+
     try:
         m_res = solis_post("/v1/api/stationYear", {"id": target_station, "year": year_str})
         for item in (m_res.get("data") or []):
@@ -471,36 +475,39 @@ def fetch_solaredge_home_data(db):
     )
 
     if need_hist_refresh:
-        # 3. Μηνιαία παραγωγή τρέχοντος έτους + προηγούμενων 4 ετών για Σύγκριση Ετών
+        # 3. Μηνιαία παραγωγή τρέχοντος έτους + προηγούμενων 4 ετών (ανά έτος για 100% συμβατότητα με SolarEdge V2)
         monthly_by_year = {}
-        start_yr = int(year_str) - 4
-        try:
-            m_resp = requests.get(
-                f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-                params={
-                    "from": f"{start_yr}-01-01T00:00:00Z",
-                    "to": f"{today_str}T23:59:59Z",
-                    "resolution": "MONTH",
-                },
-                headers=headers,
-                timeout=20,
-            )
-            if m_resp.status_code == 200:
-                m_json = m_resp.json()
-                vals = ((m_json.get("energy") or {}).get("values")) or m_json.get("values") or []
-                for v in vals:
-                    ym = str(v.get("date") or v.get("timestamp") or "")[:7]
-                    kwh = float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0
-                    if len(ym) == 7 and "-" in ym:
-                        yr_k, mo_k = ym.split("-")
-                        if yr_k.strip() and mo_k.strip():
-                            mo_str = str(int(mo_k))
-                            yr_dict = monthly_by_year.setdefault(yr_k.strip(), {})
-                            yr_dict[mo_str] = round(yr_dict.get(mo_str, 0.0) + kwh, 1)
-            else:
-                print(f"SolarEdge monthly ({m_resp.status_code}): {m_resp.text[:250]}")
-        except Exception as e:
-            print("Σφάλμα SolarEdge monthly_by_year:", e)
+        cur_yr_int = int(year_str)
+        for yr_i in range(cur_yr_int - 4, cur_yr_int + 1):
+            yr_s = str(yr_i)
+            to_bound = f"{today_str}T23:59:59Z" if yr_i == cur_yr_int else f"{yr_s}-12-31T23:59:59Z"
+            try:
+                m_resp = requests.get(
+                    f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+                    params={
+                        "from": f"{yr_s}-01-01T00:00:00Z",
+                        "to": to_bound,
+                        "resolution": "MONTH",
+                    },
+                    headers=headers,
+                    timeout=20,
+                )
+                if m_resp.status_code == 200:
+                    m_json = m_resp.json()
+                    vals = ((m_json.get("energy") or {}).get("values")) or m_json.get("values") or []
+                    for v in vals:
+                        ym = str(v.get("date") or v.get("timestamp") or "")[:7]
+                        kwh = float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0
+                        if len(ym) == 7 and "-" in ym:
+                            yr_k, mo_k = ym.split("-")
+                            if yr_k.strip() and mo_k.strip():
+                                mo_str = str(int(mo_k))
+                                yr_dict = monthly_by_year.setdefault(yr_k.strip(), {})
+                                yr_dict[mo_str] = round(yr_dict.get(mo_str, 0.0) + kwh, 1)
+                else:
+                    print(f"SolarEdge monthly {yr_s} ({m_resp.status_code}): {m_resp.text[:200]}")
+            except Exception as e:
+                print(f"Σφάλμα SolarEdge monthly {yr_s}:", e)
 
         # 4. Συνολική παραγωγή ανά έτος από το 2012 μέχρι σήμερα (resolution=YEAR)
         yearly_map = {}
