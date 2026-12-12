@@ -424,12 +424,16 @@ def fetch_solaredge_home_data(db):
             print("Σφάλμα SolarEdge power:", e)
 
     # 2. Ημερήσια παραγωγή τρέχοντος μήνα (DAY)
-    daily_list = []
+    daily_map = {}
     try:
         d_resp = requests.get(
             f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-            params={"start_date": month_start, "end_date": today_str, "time_unit": "DAY",
-                    "startDate": month_start, "endDate": today_str, "timeUnit": "DAY"},
+            params={
+                "start_time": f"{month_start}T00:00:00",
+                "end_time": f"{today_str}T23:59:59",
+                "resolution": "DAY",
+                "time_unit": "DAY",
+            },
             headers=headers,
             timeout=20,
         )
@@ -439,22 +443,26 @@ def fetch_solaredge_home_data(db):
             for v in vals:
                 dt = str(v.get("date") or v.get("timestamp") or "")[:10]
                 wh = float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0))
-                if dt:
-                    daily_list.append({"date": dt, "kwh": round(wh / 1000.0, 2)})
+                if len(dt) == 10:
+                    daily_map[dt] = round(daily_map.get(dt, 0.0) + (wh / 1000.0), 2)
         else:
             print(f"SolarEdge daily ({d_resp.status_code}): {d_resp.text[:250]}")
     except Exception as e:
         print("Σφάλμα SolarEdge daily:", e)
+    daily_list = [{"date": k, "kwh": daily_map[k]} for k in sorted(daily_map.keys())]
 
     # 3. Μηνιαία παραγωγή τρέχοντος έτους + προηγούμενων 4 ετών για Σύγκριση Ετών
-    monthly_list = []
     monthly_by_year = {}
     start_yr = int(year_str) - 4
     try:
         m_resp = requests.get(
             f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-            params={"start_date": f"{start_yr}-01-01", "end_date": today_str, "time_unit": "MONTH",
-                    "startDate": f"{start_yr}-01-01", "endDate": today_str, "timeUnit": "MONTH"},
+            params={
+                "start_time": f"{start_yr}-01-01T00:00:00",
+                "end_time": f"{today_str}T23:59:59",
+                "resolution": "MONTH",
+                "time_unit": "MONTH",
+            },
             headers=headers,
             timeout=20,
         )
@@ -463,25 +471,35 @@ def fetch_solaredge_home_data(db):
             vals = ((m_json.get("energy") or {}).get("values")) or m_json.get("values") or []
             for v in vals:
                 ym = str(v.get("date") or v.get("timestamp") or "")[:7]  # YYYY-MM
-                kwh = round(float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0, 1)
+                kwh = float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0
                 if len(ym) == 7 and "-" in ym:
                     yr_k, mo_k = ym.split("-")
                     if yr_k.strip() and mo_k.strip():
-                        monthly_by_year.setdefault(yr_k.strip(), {})[str(int(mo_k))] = kwh
-                        if yr_k.strip() == year_str:
-                            monthly_list.append({"month": ym, "kwh": kwh})
+                        mo_str = str(int(mo_k))
+                        yr_dict = monthly_by_year.setdefault(yr_k.strip(), {})
+                        yr_dict[mo_str] = round(yr_dict.get(mo_str, 0.0) + kwh, 1)
         else:
             print(f"SolarEdge monthly ({m_resp.status_code}): {m_resp.text[:250]}")
     except Exception as e:
         print("Σφάλμα SolarEdge monthly_by_year:", e)
 
+    cur_yr_months = monthly_by_year.get(year_str, {})
+    monthly_list = [
+        {"month": f"{year_str}-{int(m):02d}", "kwh": cur_yr_months[m]}
+        for m in sorted(cur_yr_months.keys(), key=lambda x: int(x))
+    ]
+
     # 4. Συνολική παραγωγή ανά έτος από το 2012 μέχρι σήμερα (YEAR)
-    yearly_list = []
+    yearly_map = {}
     try:
         y_resp = requests.get(
             f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
-            params={"start_date": "2012-10-01", "end_date": today_str, "time_unit": "YEAR",
-                    "startDate": "2012-10-01", "endDate": today_str, "timeUnit": "YEAR"},
+            params={
+                "start_time": "2012-10-01T00:00:00",
+                "end_time": f"{today_str}T23:59:59",
+                "resolution": "YEAR",
+                "time_unit": "YEAR",
+            },
             headers=headers,
             timeout=20,
         )
@@ -490,15 +508,16 @@ def fetch_solaredge_home_data(db):
             vals = ((y_json.get("energy") or {}).get("values")) or y_json.get("values") or []
             for v in vals:
                 yr = str(v.get("date") or v.get("timestamp") or "")[:4].strip()
-                kwh = round(float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0, 1)
-                if yr:
-                    yearly_list.append({"year": yr, "kwh": kwh})
+                kwh = float(v.get("value") if v.get("value") is not None else (v.get("energy") or 0)) / 1000.0
+                if len(yr) == 4 and yr.isdigit():
+                    yearly_map[yr] = round(yearly_map.get(yr, 0.0) + kwh, 1)
         else:
             print(f"SolarEdge yearly ({y_resp.status_code}): {y_resp.text[:250]}")
     except Exception as e:
         print("Σφάλμα SolarEdge yearly:", e)
+    yearly_list = [{"year": k, "kwh": yearly_map[k]} for k in sorted(yearly_map.keys())]
 
-    # Υπολογισμός month_kwh, year_kwh & lifetime_mwh από τα ιστορικά if missing in overview
+    # Υπολογισμός month_kwh, year_kwh & lifetime_mwh από τα ιστορικά αν λείπουν από το overview
     calc_month_kwh = round(month_wh / 1000.0, 1) if month_wh > 0 else round(sum(d["kwh"] for d in daily_list), 1)
     calc_year_kwh  = round(year_wh / 1000.0, 1) if year_wh > 0 else round(sum(m["kwh"] for m in monthly_list), 1)
     calc_life_mwh  = round(life_wh / 1_000_000.0, 2) if life_wh > 0 else round(sum(y["kwh"] for y in yearly_list) / 1000.0, 2)
