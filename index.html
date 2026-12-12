@@ -385,13 +385,13 @@
                   <path id="flow-east-line" d="M 532 248 L 532 608" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" class="energy-flow-active" />
                   <path id="flow-grid-line" d="M 615 628 L 652 652 L 905 656" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="energy-flow-active" />
 
-                  <g transform="translate(556, 588)">
-                    <rect width="76" height="42" rx="6" fill="#0f172a" stroke="#e2e8f0" stroke-width="2" />
-                    <text x="38" y="15" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="bold" letter-spacing="0.5">Υ/Σ ΣΥΝΟΛΟ</text>
+                  <g id="svg-substation-box" onclick="selectInverterZone('substation')" transform="translate(556, 588)" style="cursor:pointer">
+                    <rect id="svg-substation-rect" width="76" height="42" rx="6" fill="#0f172a" stroke="#e2e8f0" stroke-width="2" />
+                    <text id="svg-substation-lbl" x="38" y="15" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="bold" letter-spacing="0.5">Υ/Σ ΣΥΝΟΛΟ</text>
                     <text id="svg-substation-kw" x="38" y="33" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="800" font-family="monospace">0.0 kW</text>
                   </g>
 
-                  <g transform="translate(902, 634)">
+                  <g onclick="selectInverterZone('substation')" transform="translate(902, 634)" style="cursor:pointer">
                     <g id="deddie-tower-group" class="grid-tower-active">
                       <rect x="0" y="0" width="84" height="54" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.8" />
                       <line x1="20" y1="10" x2="20" y2="44" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" />
@@ -1230,7 +1230,10 @@
 
       const pac = Number(data.total_pac_kw || 0);
       const todayKwh = Number(data.total_etoday_kwh || 0);
-      const monthKwh = Number(data.total_emonth_kwh || 0);
+      let monthKwh = Number(data.total_emonth_kwh || 0);
+      if (monthKwh <= 0 && Array.isArray(data.history?.daily)) {
+        monthKwh = data.history.daily.reduce((s, d) => s + Number(d.kwh || 0), 0);
+      }
       const monthMwh = monthKwh / 1000;
       const online = Number(data.online_inverters || 0);
       const totalInv = Number(data.total_inverters || 5);
@@ -1366,7 +1369,7 @@
 
     // --- INTERACTIVE SITE MAP RENDERING ---
     window.selectInverterZone = (suffix) => {
-      if (!INVERTER_ZONES[suffix]) return;
+      if (suffix !== "substation" && !INVERTER_ZONES[suffix]) return;
       selectedInverterSuffix = suffix;
       if (latestSolisData) renderSolisDashboard(latestSolisData);
       renderInteractiveSiteMap();
@@ -1493,34 +1496,58 @@
         `;
       }).join("");
 
-      invLayer.innerHTML = Object.values(INVERTER_ZONES).map(z => {
-        const isSelected = z.suffix === selectedInverterSuffix;
-        const stat = invStatsBySuffix[z.suffix];
+      invLayer.innerHTML = Object.values(INVERTER_ZONES).map(zone => {
+        const stat = invStatsBySuffix[zone.suffix];
+        const isSelected = zone.suffix === selectedInverterSuffix;
         const liveKw = stat ? Number(stat.pac_kw || 0) : 0;
-        const isEast = z.marker.x > 480;
-        const boxX = isEast ? -24 : -36;
-        const pillX = isEast ? 38 : -100;
+        const badgeFill = isSelected ? "#ffffff" : "#0f172a";
+        const textFill = isSelected ? "#0f172a" : "#f8fafc";
+        const isLeft = zone.marker.x < 500;
+        const bx = isLeft ? zone.marker.x - 102 : zone.marker.x + 12;
+        const by = zone.marker.y - 11;
+
         return `
-          <g onclick="selectInverterZone('${z.suffix}')" transform="translate(${z.marker.x}, ${z.marker.y})" style="cursor:pointer">
-            <rect x="${boxX}" y="-11" width="58" height="22" rx="4" fill="${isSelected ? "#ffffff" : "#0f172a"}" stroke="${z.cadColor}" stroke-width="2.5" />
-            <text x="${boxX + 29}" y="4" text-anchor="middle" fill="${isSelected ? "#0f172a" : "#ffffff"}" font-size="10.5" font-weight="bold" font-family="sans-serif">${z.shortName}</text>
-            <rect x="${pillX}" y="-11" width="58" height="22" rx="5" fill="rgba(9, 13, 22, 0.92)" stroke="${isSelected ? "#ffffff" : z.cadColor}" stroke-width="1.4" />
-            <text x="${pillX + 29}" y="4" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="800" font-family="monospace">${liveKw.toFixed(1)} kW</text>
+          <g onclick="selectInverterZone('${zone.suffix}')" style="cursor:pointer">
+            <rect x="${bx}" y="${by}" width="90" height="22" rx="5" fill="${badgeFill}" stroke="${zone.cadColor}" stroke-width="${isSelected ? 2.2 : 1.4}" />
+            <text x="${bx + 26}" y="${by + 14.5}" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="800" font-family="monospace">${liveKw.toFixed(1)} kW</text>
+            <text x="${bx + 68}" y="${by + 14.5}" text-anchor="middle" fill="${textFill}" font-size="9" font-weight="bold" font-family="sans-serif">${zone.shortName}</text>
+            <circle cx="${zone.marker.x}" cy="${zone.marker.y}" r="${isSelected ? 7.5 : 5.5}" fill="${zone.cadColor}" stroke="#ffffff" stroke-width="2" />
           </g>
         `;
       }).join("");
 
-      const activeZone = INVERTER_ZONES[selectedInverterSuffix] || INVERTER_ZONES["007"];
+      const activeZone = selectedInverterSuffix === "substation"
+        ? {
+            suffix: "substation",
+            shortName: "Υ/Σ Σύνολο",
+            fullSn: "PLANT-105B60 (ΕΔΡΕΘ 17587)",
+            label: "Υποσταθμός Μ.Τ. — Σύνολο Πάρκου",
+            zoneName: "5 × Solis-100K-5G (499,8 kWp)",
+            location: "Νοτιο-Ανατολική Είσοδος (Προς ΔΕΔΔΗΕ)",
+            cadColor: "#10b981",
+            marker: { x: 594, y: 588 },
+            tablesDesc: "Συνολική έξοδος και των 29 τραπεζιών (5 Inverters Solis-100K) μέσω του κεντρικού πίνακα Χ.Τ. & Μ/Σ ανύψωσης προς το δίκτυο ΔΕΔΔΗΕ."
+          }
+        : (INVERTER_ZONES[selectedInverterSuffix] || INVERTER_ZONES["007"]);
       const activeStat = invStatsBySuffix[selectedInverterSuffix];
 
       const totalPac = Number(latestSolisData?.total_pac_kw || 0);
       const subKwEl = document.getElementById("svg-substation-kw");
+      const subRectEl = document.getElementById("svg-substation-rect");
+      const subLblEl = document.getElementById("svg-substation-lbl");
       const gridKwEl = document.getElementById("svg-grid-export-kw");
       const towerGroup = document.getElementById("deddie-tower-group");
       const flowLines = ["flow-west-line", "flow-east-line", "flow-grid-line"];
 
       if (subKwEl) subKwEl.textContent = `${totalPac.toFixed(1)} kW`;
       if (gridKwEl) gridKwEl.textContent = `${totalPac.toFixed(1)} kW`;
+      if (subRectEl && subLblEl) {
+        const isSubSel = selectedInverterSuffix === "substation";
+        subRectEl.setAttribute("fill", isSubSel ? "#10b981" : "#0f172a");
+        subRectEl.setAttribute("stroke", isSubSel ? "#ffffff" : "#e2e8f0");
+        subLblEl.setAttribute("fill", isSubSel ? "#0f172a" : "#94a3b8");
+        if (subKwEl) subKwEl.setAttribute("fill", isSubSel ? "#0f172a" : "#fbbf24");
+      }
 
       if (totalPac > 0.2) {
         const speedSec = Math.max(0.35, Math.min(2.2, 2.2 - (totalPac / 500) * 1.85)).toFixed(2) + "s";
@@ -1546,17 +1573,29 @@
 
       const calloutEl = document.getElementById("svg-live-callout");
       if (calloutEl) {
-        const liveKw = activeStat ? Number(activeStat.pac_kw || 0) : 0;
-        const loadPct = Math.round((liveKw / 100) * 100);
-        const cx = Math.min(710, Math.max(60, activeZone.marker.x - 130));
-        const cy = Math.max(22, activeZone.marker.y - 72);
-        calloutEl.setAttribute("transform", `translate(${cx}, ${cy})`);
-        calloutEl.innerHTML = `
-          <rect x="0" y="0" width="260" height="52" rx="10" fill="rgba(9, 13, 22, 0.95)" stroke="${activeZone.cadColor}" stroke-width="2" />
-          <text x="12" y="18" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">${activeZone.shortName} • <tspan fill="#94a3b8" font-family="monospace" font-size="9.5">SN: ${activeZone.fullSn}</tspan></text>
-          <text x="12" y="39" fill="#fbbf24" font-size="14" font-weight="800" font-family="monospace">⚡ ${liveKw.toFixed(2)} kW</text>
-          <text x="148" y="38" fill="#34d399" font-size="11" font-weight="bold" font-family="sans-serif">(${loadPct}% • ${activeStat ? Number(activeStat.etoday_kwh || 0).toFixed(0) : 0} kWh)</text>
-        `;
+        if (selectedInverterSuffix === "substation") {
+          const loadPct = Math.round((totalPac / 500) * 100);
+          const totToday = Number(latestSolisData?.total_etoday_kwh || 0);
+          calloutEl.setAttribute("transform", "translate(460, 514)");
+          calloutEl.innerHTML = `
+            <rect x="0" y="0" width="275" height="52" rx="10" fill="rgba(9, 13, 22, 0.96)" stroke="#10b981" stroke-width="2" />
+            <text x="12" y="18" fill="#a7f3d0" font-size="10.5" font-weight="bold" font-family="sans-serif">⚡ Υ/Σ ΣΥΝΟΛΟ ΠΑΡΚΟΥ • <tspan fill="#94a3b8" font-size="9.5">5/5 INV</tspan></text>
+            <text x="12" y="39" fill="#fbbf24" font-size="14" font-weight="800" font-family="monospace">${totalPac.toFixed(2)} kW</text>
+            <text x="142" y="38" fill="#34d399" font-size="11" font-weight="bold" font-family="sans-serif">(${loadPct}% • ${totToday.toFixed(0)} kWh)</text>
+          `;
+        } else {
+          const liveKw = activeStat ? Number(activeStat.pac_kw || 0) : 0;
+          const loadPct = Math.round((liveKw / 100) * 100);
+          const cx = Math.min(710, Math.max(60, activeZone.marker.x - 130));
+          const cy = Math.max(22, activeZone.marker.y - 72);
+          calloutEl.setAttribute("transform", `translate(${cx}, ${cy})`);
+          calloutEl.innerHTML = `
+            <rect x="0" y="0" width="260" height="52" rx="10" fill="rgba(9, 13, 22, 0.95)" stroke="${activeZone.cadColor}" stroke-width="2" />
+            <text x="12" y="18" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">${activeZone.shortName} • <tspan fill="#94a3b8" font-family="monospace" font-size="9.5">SN: ${activeZone.fullSn}</tspan></text>
+            <text x="12" y="39" fill="#fbbf24" font-size="14" font-weight="800" font-family="monospace">⚡ ${liveKw.toFixed(2)} kW</text>
+            <text x="148" y="38" fill="#34d399" font-size="11" font-weight="bold" font-family="sans-serif">(${loadPct}% • ${activeStat ? Number(activeStat.etoday_kwh || 0).toFixed(0) : 0} kWh)</text>
+          `;
+        }
       }
 
       document.getElementById("insp-color-dot").style.background = activeZone.cadColor;
@@ -1566,7 +1605,31 @@
       document.getElementById("insp-tables-desc").textContent = activeZone.tablesDesc;
 
       const badgeEl = document.getElementById("insp-badge");
-      if (activeStat) {
+      if (selectedInverterSuffix === "substation") {
+        const loadPct = Math.round((totalPac / 500) * 100);
+        const totToday = Number(latestSolisData?.total_etoday_kwh || 0);
+        let totMonth = Number(latestSolisData?.total_emonth_kwh || 0);
+        if (totMonth <= 0 && Array.isArray(latestSolisData?.history?.daily)) {
+          totMonth = latestSolisData.history.daily.reduce((s, d) => s + Number(d.kwh || 0), 0);
+        }
+        const temps = inverters.map(i => Number(i.temp_c || 0)).filter(t => t > 0);
+        const avgTemp = temps.length > 0 ? (temps.reduce((a, b) => a + b, 0) / temps.length) : 0;
+
+        document.getElementById("insp-live-kw").textContent = `${totalPac.toFixed(2)} kW`;
+        document.getElementById("insp-load-pct").textContent = `(${loadPct}% από 500 kW)`;
+        document.getElementById("insp-temp").textContent = `${avgTemp.toFixed(1)} °C (Μ.Ο.)`;
+        document.getElementById("insp-today").textContent = `${totToday.toFixed(1)} kWh`;
+        const diffEl = document.getElementById("insp-diff");
+        diffEl.textContent = `Μήνας: ${(totMonth / 1000).toFixed(2)} MWh`;
+        diffEl.className = "text-sky-400 text-xs font-bold";
+
+        const onCnt = Number(latestSolisData?.online_inverters || 0);
+        const totCnt = Number(latestSolisData?.total_inverters || 5);
+        badgeEl.textContent = `${onCnt}/${totCnt} Online`;
+        badgeEl.className = onCnt === totCnt
+          ? "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold"
+          : "text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold";
+      } else if (activeStat) {
         const liveKw = Number(activeStat.pac_kw || 0);
         const loadPct = Math.round((liveKw / 100) * 100);
         document.getElementById("insp-live-kw").textContent = `${liveKw.toFixed(2)} kW`;
@@ -1577,23 +1640,20 @@
         const diffEl = document.getElementById("insp-diff");
         diffEl.textContent = `${dPct >= 0 ? "+" : ""}${dPct.toFixed(1)}% vs Μ.Ο.`;
         diffEl.className = dPct <= -10 ? "text-amber-400 text-xs font-bold" : "text-emerald-400 text-xs font-bold";
-
-        if (activeStat.online) {
-          badgeEl.textContent = "Online";
-          badgeEl.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold";
-        } else if (isNightTime) {
-          badgeEl.textContent = "🌙 Standby";
-          badgeEl.className = "text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 font-semibold";
-        } else {
-          badgeEl.textContent = "Offline";
-          badgeEl.className = "text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-semibold";
-        }
+        badgeEl.textContent = activeStat.online ? "Online" : (isNightTime ? "Standby" : "Offline");
+        badgeEl.className = activeStat.online
+          ? "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold"
+          : "text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 font-semibold";
       } else {
+        document.getElementById("insp-live-kw").textContent = "0.00 kW";
+        document.getElementById("insp-load-pct").textContent = "(0% φορτίο)";
+        document.getElementById("insp-temp").textContent = "-- °C";
         document.getElementById("insp-today").textContent = "-- kWh";
         document.getElementById("insp-diff").textContent = "--";
         badgeEl.textContent = "Αναμονή";
       }
 
+      const isSubActive = selectedInverterSuffix === "substation";
       document.getElementById("insp-quick-pills").innerHTML = Object.values(INVERTER_ZONES).map(z => {
         const active = z.suffix === selectedInverterSuffix;
         return `
@@ -1601,7 +1661,11 @@
             <span class="w-2 h-2 rounded-full" style="background:${z.cadColor}"></span>${z.shortName}
           </button>
         `;
-      }).join("");
+      }).join("") + `
+        <button onclick="selectInverterZone('substation')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${isSubActive ? "bg-emerald-500/20 text-emerald-300 border-emerald-400" : "bg-slate-950 text-emerald-400/80 border-slate-800 hover:text-emerald-300"}">
+          <span>⚡</span> Υ/Σ Σύνολο
+        </button>
+      `;
     }
 
     // --- SOLIS HISTORY CHART ---
