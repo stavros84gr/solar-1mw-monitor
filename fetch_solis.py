@@ -368,13 +368,13 @@ def fetch_solaredge_home_data(db):
     prev_snap = park_ref.get()
     prev_data = prev_snap.to_dict() if prev_snap.exists else {}
 
-    # Εξοικονόμηση V2 credits (όριο 2.000/μήνα): συγχρονισμός κάθε 30 λεπτά + ανάγνωση ιστορικών ανά 6 ώρες
+    # Εξοικονόμηση V2 credits (όριο 2.000/μήνα): συγχρονισμός κάθε 15 λεπτά εν ώρα ηλιοφάνειας
     last_upd_str = prev_data.get("updated_at", "")
     if last_upd_str and prev_data.get("lifetime_mwh", 0) > 0:
         try:
             last_dt = datetime.fromisoformat(last_upd_str)
             mins_since = (datetime.now(timezone.utc) - last_dt).total_seconds() / 60.0
-            if mins_since < 28:
+            if mins_since < 14:
                 return None
         except Exception:
             pass
@@ -412,15 +412,15 @@ def fetch_solaredge_home_data(db):
     today_wh = pick_val(ov, "production", "last_day_data", "lastDayData", "today_energy")
     cur_power_w = pick_val(ov, "current_power", "currentPower", "power")
 
-    # 1β. Στιγμιαία Ισχύς από /power με σωστές παραμέτρους from / to σε ISO-8601 UTC
+    # 1β. Στιγμιαία Ισχύς από /power (τελευταίες 2 ώρες ώστε να πιάνει πάντα το πιο πρόσφατο 15λεπτο)
     if cur_power_w == 0:
         try:
             now_utc = datetime.now(timezone.utc)
-            from_utc = (now_utc.replace(second=0, microsecond=0)).strftime("%Y-%m-%dT%H:%M:%SZ")
-            from_30m = datetime.fromtimestamp(now_utc.timestamp() - 1800, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            to_utc = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+            from_2h = datetime.fromtimestamp(now_utc.timestamp() - 7200, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             p_resp = requests.get(
                 f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/power",
-                params={"from": from_30m, "to": from_utc},
+                params={"from": from_2h, "to": to_utc},
                 headers=headers,
                 timeout=15,
             )
@@ -429,7 +429,7 @@ def fetch_solaredge_home_data(db):
                 p_vals = ((p_json.get("power") or {}).get("values")) or p_json.get("values") or []
                 for pv in reversed(p_vals):
                     val = pv.get("value") if pv.get("value") is not None else pv.get("power")
-                    if val is not None:
+                    if val is not None and float(val) > 0:
                         cur_power_w = float(val)
                         break
         except Exception as e:
