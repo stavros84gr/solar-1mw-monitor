@@ -139,7 +139,8 @@ def fetch_solis_data():
         if is_online:
             online_count += 1
 
-        pac_kw = round(float(r.get("pac", 0) or 0), 2)
+        # Αν ο inverter είναι Offline (π.χ. διακοπή internet), μηδενίζουμε την παγωμένη ισχύ
+        pac_kw = round(float(r.get("pac", 0) or 0), 2) if is_online else 0.0
         etoday_kwh = round(float(r.get("etoday", 0) or 0), 1)
         emonth_kwh = round(float(r.get("emonth", 0) or 0), 1)
         temp_c = round(float(r.get("inverterTemperature", 0) or 0), 1)
@@ -252,8 +253,11 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
                     )
 
         if fault_reasons:
+            fault_sig = f"{online}/{total_inv}|{'|'.join(fault_reasons)}"
             last_fault_ts = float(meta.get("last_fault_alert_ts", 0))
-            if (time.time() - last_fault_ts) >= 7200:  # Ανά 2 ώρες μέγιστο
+            last_fault_sig = str(meta.get("last_fault_sig", ""))
+            # Στέλνουμε αμέσως αν είναι νέα βλάβη ή αν πέρασαν 2 ώρες
+            if fault_sig != last_fault_sig or (time.time() - last_fault_ts) >= 7200:
                 msg = (
                     "🚨 <b>KouVa Energy — Ειδοποίηση Βλάβης / Διακοπής</b>\n"
                     "🏭 Πάρκο: <b>Κουτσοκώστας Σταύρος (Solis)</b>\n"
@@ -261,7 +265,18 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
                     + "\n".join(fault_reasons)
                 )
                 if send_telegram(msg):
-                    meta_ref.set({"last_fault_alert_ts": time.time()}, merge=True)
+                    meta_ref.set({
+                        "last_fault_alert_ts": time.time(),
+                        "last_fault_sig": fault_sig,
+                    }, merge=True)
+        elif meta.get("last_fault_sig"):
+            # Επαναφορά συστήματος: καθαρίζουμε τη βλάβη και ενημερώνουμε
+            if send_telegram(
+                "✅ <b>KouVa Energy — Επαναφορά Σύνδεσης</b>\n"
+                "🏭 Πάρκο: <b>Κουτσοκώστας Σταύρος (Solis)</b>\n"
+                f"🕒 Ώρα: {now_athens.strftime('%H:%M')} • Όλα τα inverters (5/5) είναι ξανά <b>Online</b>!"
+            ):
+                meta_ref.set({"last_fault_sig": "", "last_fault_alert_ts": 0}, merge=True)
 
     # ------------------------------------------------------------------------
     # 2. ΒΡΑΔΙΝΗ ΣΥΝΟΨΗ ΗΜΕΡΑΣ (Μετά τις 20:15 ώρα Ελλάδας, 1 φορά την ημέρα)
