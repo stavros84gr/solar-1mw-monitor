@@ -532,7 +532,6 @@
 
       <!-- VISUAL PORTFOLIO SELECTOR CARDS (EXECUTIVE STYLE) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- CARD 1: ALL PORTFOLIO -->
         <button onclick="setFinanceParkFilter('all')" id="fin-card-all"
           class="text-left p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-500/10 transition-all cursor-pointer relative overflow-hidden group">
           <div class="flex items-center justify-between">
@@ -545,7 +544,6 @@
             <strong id="card-all-eur" class="text-xl font-extrabold text-white">0,00 €</strong>
             <span id="card-all-mwh" class="text-xs font-semibold text-amber-300/90">0.0 MWh</span>
           </div>
-          <!-- Split Ratio Bar -->
           <div class="mt-3">
             <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden flex">
               <div id="split-bar-kouts" class="bg-emerald-400 h-full transition-all duration-500" style="width: 50%"></div>
@@ -558,7 +556,6 @@
           </div>
         </button>
 
-        <!-- CARD 2: KOUTSOKOSTAS STAVROS -->
         <button onclick="setFinanceParkFilter('koutsokostas')" id="fin-card-koutsokostas"
           class="text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition-all cursor-pointer relative overflow-hidden">
           <div class="flex items-center justify-between">
@@ -577,7 +574,6 @@
           </p>
         </button>
 
-        <!-- CARD 3: VAVOULIDIS GEORGIOS -->
         <button onclick="setFinanceParkFilter('vavoulidis')" id="fin-card-vavoulidis"
           class="text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/50 transition-all cursor-pointer relative overflow-hidden">
           <div class="flex items-center justify-between">
@@ -652,7 +648,6 @@
             </label>
           </div>
 
-          <!-- PROGRESS BAR DURING BULK PARSING -->
           <div id="bulk-progress-box" class="hidden mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs">
             <div class="flex justify-between text-slate-300">
               <span id="bulk-progress-label">Επεξεργασία αρχείων...</span>
@@ -663,7 +658,6 @@
             </div>
           </div>
 
-          <!-- SUMMARY PREVIEW BOX BEFORE SAVING -->
           <div id="pdf-preview-box" class="hidden mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
             <div class="flex justify-between">
               <span class="text-slate-400">Αποθηκεύτηκαν:</span>
@@ -695,7 +689,6 @@
 
     <!-- TAB 3: HOME ROOFTOP PV (SOLAREDGE 9.9 kWp — ADMIN ONLY, STANDALONE VIEW) -->
     <div id="view-solaredge" class="hidden space-y-6">
-      <!-- DEDICATED 4 TOP KPI CARDS FOR HOME ROOFTOP -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <p class="text-xs text-slate-400 font-medium">Ισχύς Στέγης (Live)</p>
@@ -734,7 +727,6 @@
           </div>
         </div>
 
-        <!-- SOLAREDGE HISTORY & YEAR-OVER-YEAR COMPARISON CHART -->
         <div class="p-5 bg-slate-900/60">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
@@ -774,7 +766,6 @@
 
     <!-- TAB 4: ENEXGROUP DAM DAY-AHEAD PRICES (TODAY & TOMORROW) -->
     <div id="view-enex" class="hidden space-y-6">
-      <!-- ALERT BANNER FOR NEGATIVE / ZERO PRICES (06:00 - 20:59) -->
       <div id="enex-alert-banner" class="bg-emerald-950/60 border border-emerald-500/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3">
           <span id="enex-alert-icon" class="text-2xl">✅</span>
@@ -789,7 +780,6 @@
         </a>
       </div>
 
-      <!-- ENEX KPI CARDS (06:00 - 20:59 PARK OPERATING HOURS) -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <p class="text-xs text-slate-400 font-medium">Μέση Τιμή (06:00–20:59)</p>
@@ -813,7 +803,6 @@
         </div>
       </section>
 
-      <!-- ENEX CHART & CONTROLS -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
         <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -847,7 +836,6 @@
             <canvas id="enexPricesChart"></canvas>
           </div>
 
-          <!-- DETAILED NEGATIVE / ZERO SLOTS LIST (IF ANY) -->
           <div id="enex-neg-list-box" class="hidden mt-4 pt-4 border-t border-slate-800">
             <p class="text-xs font-bold text-red-300 mb-2">⚠️ Αναλυτικά Διαστήματα Μηδενικών ή Αρνητικών Τιμών (06:00–20:59):</p>
             <div id="enex-neg-slots-grid" class="flex flex-wrap gap-2"></div>
@@ -901,12 +889,188 @@
     let enexDayMode = "today";
     let enexCache = { today: null, tomorrow: null };
     let siteMapMode = "cad";
-// ... existing code ... -->
+    let isPhotoReal = false;
+    let selectedInverterSuffix = "007";
+    let openMonths = new Set();
+    let financeParkFilter = "all";
+
+    // --- ΧΑΡΤΟΓΡΑΦΗΣΗ ΤΩΝ 5 INVERTERS & 29 ΤΡΑΠΕΖΙΩΝ ΤΟΥ ΠΑΡΚΟΥ ---
+    const INVERTER_ZONES = {
+      "007": {
+        suffix: "007",
+        fullSn: "118212232100007",
+        shortName: "Solis-3",
+        zoneName: "Βόρεια Ζώνη • INV3",
+        color: "#eab308",
+        invX: 488, invY: 222,
+        location: "2η σειρά Αριστερά (διάδρομος)",
+        tablesDesc: "Μονό βόρειο τραπέζι (πάνω αριστερά), ολόκληρη η 1η σειρά (Δυτικά & Ανατολικά) και το δεξί μισό της 2ης δυτικής σειράς."
+      },
+      "004": {
+        suffix: "004",
+        fullSn: "110212218310004",
+        shortName: "Solis-2",
+        zoneName: "Κεντρο-Δυτική Ζώνη • INV2",
+        color: "#ef4444",
+        invX: 488, invY: 368,
+        location: "4η σειρά Αριστερά (διάδρομος)",
+        tablesDesc: "Αριστερό τμήμα 2ης σειράς, ολόκληρη η 3η & 4η δυτική σειρά και το αριστερό τμήμα της 5ης δυτικής σειράς."
+      },
+      "015": {
+        suffix: "015",
+        fullSn: "110212214280015",
+        shortName: "Solis-1",
+        zoneName: "Νοτιο-Δυτική Ζώνη • INV1",
+        color: "#06b6d4",
+        invX: 488, invY: 512,
+        location: "6η σειρά Αριστερά (διάδρομος)",
+        tablesDesc: "Δεξί τμήμα 5ης σειράς, ολόκληρη η 6η & 7η δυτική σειρά και το διπλό νότιο τραπέζι 8ης σειράς."
+      },
+      "011": {
+        suffix: "011",
+        fullSn: "110212219040011",
+        shortName: "Solis-4",
+        zoneName: "Βορειο-Ανατολική Ζώνη • INV4",
+        color: "#a855f7",
+        invX: 532, invY: 294,
+        location: "3η σειρά Δεξιά (διάδρομος)",
+        tablesDesc: "Ολόκληρη η 2η, 3η και 4η ανατολική σειρά, καθώς και το αριστερό τμήμα της 5ης ανατολικής σειράς."
+      },
+      "016": {
+        suffix: "016",
+        fullSn: "110212219040016",
+        shortName: "Solis-5",
+        zoneName: "Νοτιο-Ανατολική Ζώνη • INV5",
+        color: "#3b82f6",
+        invX: 532, invY: 512,
+        location: "6η σειρά Δεξιά (διάδρομος)",
+        tablesDesc: "Δεξί τμήμα 5ης σειράς και ολόκληρη η 6η, 7η και 8η ανατολική σειρά έως τον νότιο δρόμο."
+      }
+    };
+
+    const PARK_TABLES = [
+      // Βόρειο μονό τραπέζι
+      { id: "N1", x: 175, y: 184, w: 120, h: 24, sn: "007", label: "N1" },
+      // 1η σειρά (Δυτικά + Ανατολικά)
+      { id: "W1-L", x: 58, y: 230, w: 205, h: 26, sn: "007", label: "W1a" },
+      { id: "W1-R", x: 272, y: 230, w: 205, h: 26, sn: "007", label: "W1b" },
+      { id: "E1-L", x: 544, y: 230, w: 200, h: 26, sn: "007", label: "E1a" },
+      { id: "E1-R", x: 752, y: 230, w: 198, h: 26, sn: "007", label: "E1b" },
+      // 2η σειρά
+      { id: "W2-L", x: 58, y: 282, w: 205, h: 26, sn: "004", label: "W2a" },
+      { id: "W2-R", x: 272, y: 282, w: 205, h: 26, sn: "007", label: "W2b" },
+      { id: "E2-L", x: 544, y: 282, w: 200, h: 26, sn: "011", label: "E2a" },
+      { id: "E2-R", x: 752, y: 282, w: 198, h: 26, sn: "011", label: "E2b" },
+      // 3η σειρά
+      { id: "W3-L", x: 58, y: 334, w: 205, h: 26, sn: "004", label: "W3a" },
+      { id: "W3-R", x: 272, y: 334, w: 205, h: 26, sn: "004", label: "W3b" },
+      { id: "E3-L", x: 544, y: 334, w: 200, h: 26, sn: "011", label: "E3a" },
+      { id: "E3-R", x: 752, y: 334, w: 198, h: 26, sn: "011", label: "E3b" },
+      // 4η σειρά
+      { id: "W4-L", x: 58, y: 386, w: 205, h: 26, sn: "004", label: "W4a" },
+      { id: "W4-R", x: 272, y: 386, w: 205, h: 26, sn: "004", label: "W4b" },
+      { id: "E4-L", x: 544, y: 386, w: 200, h: 26, sn: "011", label: "E4a" },
+      { id: "E4-R", x: 752, y: 386, w: 198, h: 26, sn: "011", label: "E4b" },
+      // 5η σειρά
+      { id: "W5-L", x: 58, y: 438, w: 205, h: 26, sn: "004", label: "W5a" },
+      { id: "W5-R", x: 272, y: 438, w: 205, h: 26, sn: "015", label: "W5b" },
+      { id: "E5-L", x: 544, y: 438, w: 200, h: 26, sn: "011", label: "E5a" },
+      { id: "E5-R", x: 752, y: 438, w: 198, h: 26, sn: "016", label: "E5b" },
+      // 6η σειρά
+      { id: "W6-L", x: 58, y: 490, w: 205, h: 26, sn: "015", label: "W6a" },
+      { id: "W6-R", x: 272, y: 490, w: 205, h: 26, sn: "015", label: "W6b" },
+      { id: "E6-L", x: 544, y: 490, w: 200, h: 26, sn: "016", label: "E6a" },
+      { id: "E6-R", x: 752, y: 490, w: 198, h: 26, sn: "016", label: "E6b" },
+      // 7η & 8η σειρά
+      { id: "W7-L", x: 58, y: 542, w: 205, h: 26, sn: "015", label: "W7a" },
+      { id: "W7-R", x: 272, y: 542, w: 205, h: 26, sn: "015", label: "W7b" },
+      { id: "W8", x: 165, y: 590, w: 210, h: 28, sn: "015", label: "W8" },
+      { id: "E7-L", x: 645, y: 542, w: 305, h: 26, sn: "016", label: "E7" },
+      { id: "E8-R", x: 645, y: 590, w: 305, h: 28, sn: "016", label: "E8" }
+    ];
+
+    function showToast(msg) {
+      const box = document.getElementById("toast-box");
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add("hidden"), 3600);
+    }
+
+    // --- PREVIEW ENVIRONMENT CHECK (FOR SANDBOX DEMO ONLY) ---
+    const isPreviewEnv = window.location.protocol === "about:" || window.location.hostname === "localhost" || window.location.hostname.includes("usercontent.goog");
+
+    if (isPreviewEnv) {
+      document.getElementById("auth-screen").classList.add("hidden");
+      document.getElementById("dashboard-screen").classList.remove("hidden");
+      document.getElementById("data-mode-badge").textContent = "PREVIEW DEMO";
+      document.getElementById("admin-logs-btn").classList.remove("hidden");
+      document.getElementById("tab-solaredge").classList.remove("hidden");
+      document.getElementById("home-rooftop-mini-card").classList.remove("hidden");
+
+      latestSolisData = {
+        updated_at: new Date().toISOString(),
+        online_inverters: 5,
+        total_inverters: 5,
+        total_pac_kw: 315.67,
+        total_etoday_kwh: 1834.7,
+        total_emonth_kwh: 10700.0,
+        inverters: [
+          { sn: "110212214280015", name: "Solis-1", online: true, pac_kw: 62.66, etoday_kwh: 358.0, emonth_kwh: 2100.0, temp_c: 35.8 },
+          { sn: "110212218310004", name: "Solis-2", online: true, pac_kw: 63.10, etoday_kwh: 369.5, emonth_kwh: 2150.0, temp_c: 36.1 },
+          { sn: "118212232100007", name: "Solis-3", online: true, pac_kw: 64.20, etoday_kwh: 374.2, emonth_kwh: 2180.0, temp_c: 36.4 },
+          { sn: "110212219040011", name: "Solis-4", online: true, pac_kw: 62.80, etoday_kwh: 365.0, emonth_kwh: 2120.0, temp_c: 35.5 },
+          { sn: "110212219040016", name: "Solis-5", online: true, pac_kw: 62.91, etoday_kwh: 368.0, emonth_kwh: 2150.0, temp_c: 35.9 }
+        ],
+        history: {
+          daily: [
+            { date: "2026-12-01", kwh: 1620 }, { date: "2026-12-02", kwh: 1790 }, { date: "2026-12-03", kwh: 1850 },
+            { date: "2026-12-04", kwh: 1710 }, { date: "2026-12-05", kwh: 1890 }, { date: "2026-12-06", kwh: 1840 }
+          ],
+          monthly: [
+            { month: "2026-01", kwh: 28500 }, { month: "2026-02", kwh: 36200 }, { month: "2026-03", kwh: 54100 },
+            { month: "2026-04", kwh: 68400 }, { month: "2026-05", kwh: 79200 }, { month: "2026-06", kwh: 84500 }
+          ],
+          yearly: [
+            { year: "2024", kwh: 712400 }, { year: "2025", kwh: 728900 }, { year: "2026", kwh: 695300 }
+          ]
+        }
+      };
+
+      latestSolarEdgeData = {
+        updated_at: new Date().toISOString(),
+        current_power_kw: 4.82,
+        today_kwh: 18.4,
+        month_kwh: 264.9,
+        year_kwh: 11650.0,
+        lifetime_kwh: 193360.0,
+        history: {
+          daily: [
+            { date: "2026-12-01", kwh: 27.5 }, { date: "2026-12-02", kwh: 31.1 }, { date: "2026-12-03", kwh: 31.5 }
+          ],
+          monthly: [
+            { month: "2026-01", kwh: 520 }, { month: "2026-02", kwh: 680 }, { month: "2026-03", kwh: 1050 }
+          ],
+          yearly: [
+            { year: "2012", kwh: 2450 }, { year: "2013", kwh: 15320 }, { year: "2014", kwh: 14110 },
+            { year: "2015", kwh: 13920 }, { year: "2024", kwh: 11540 }, { year: "2025", kwh: 12350 }, { year: "2026", kwh: 11650 }
+          ],
+          monthly_by_year: {
+            "2024": [480, 650, 990, 1180, 1340, 1410, 1450, 1320, 1040, 790, 490, 400],
+            "2025": [510, 710, 1080, 1250, 1410, 1490, 1520, 1390, 1110, 840, 560, 480],
+            "2026": [520, 680, 1050, 1210, 1380, 1460, 1490, 1360, 1090, 810, 535, 265]
+          }
+        }
+      };
+
+      renderSolisDashboard(latestSolisData);
+      renderInteractiveSiteMap();
+      renderSolisHistoryChart();
       renderSolarEdgeDashboard(latestSolarEdgeData);
       renderSolarEdgeChart();
       loadEnexDamPrices();
 
-      // Demo εκκαθαρίσεις και για τα 2 πάρκα στο Preview ώστε να δοκιμάσεις το φίλτρο
       allSettlements = [
         { id: "p1", month: "2026-11", period: "01/11-30/11/2026", type: "Optimus Μηνιαία", park: "KOUTSOKOSTAS STAVROS (Solis)", mwh: 26.700, avg_price: 132.80, commission: -12.40, total_paid: 3532.74 },
         { id: "p2", month: "2026-11", period: "01/11-30/11/2026", type: "Optimus Μηνιαία", park: "VAVOULIDIS GEORGIOS (Fronius)", mwh: 25.920, avg_price: 132.80, commission: -12.05, total_paid: 3430.12 },
@@ -915,6 +1079,30 @@
       ];
       renderFinanceView(allSettlements);
     }
+
+    // --- AUTHENTICATION HANDLERS ---
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("login-email").value.trim();
+      const pass = document.getElementById("login-password").value;
+      const errBox = document.getElementById("login-error");
+      errBox.classList.add("hidden");
+
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (err) {
+        errBox.textContent = "Λάθος email ή κωδικός πρόσβασης. Δοκιμάστε ξανά.";
+        errBox.classList.remove("hidden");
+      }
+    });
+
+    window.logoutUser = async () => {
+      try {
+        await signOut(auth);
+      } catch (e) {
+        console.warn(e);
+      }
+    };
 
     async function recordUserLogin(user) {
       try {
@@ -978,14 +1166,486 @@
         document.getElementById("dashboard-screen").classList.add("hidden");
       }
     });
-// ... existing code ... -->
+
+    // --- REALTIME FIRESTORE LISTENERS ---
+    function startRealtimeListeners(isAdmin) {
+      onSnapshot(doc(db, "parks", "solis_500kw"), (snap) => {
+        if (snap.exists()) {
+          latestSolisData = snap.data();
+          renderSolisDashboard(latestSolisData);
+          renderInteractiveSiteMap();
+          renderSolisHistoryChart();
+        }
+      });
+
+      onSnapshot(collection(db, "settlements"), (snap) => {
+        allSettlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderFinanceView(allSettlements);
+      });
+
+      if (isAdmin) {
+        onSnapshot(doc(db, "parks", "solaredge_home"), (snap) => {
+          if (snap.exists()) {
+            latestSolarEdgeData = snap.data();
+            renderSolarEdgeDashboard(latestSolarEdgeData);
+            renderSolarEdgeChart();
+          }
+        });
+
+        const logsQ = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(50));
+        onSnapshot(logsQ, (snap) => {
+          loginLogsList = snap.docs.map(d => d.data());
+          renderLoginLogsModal();
+        });
+      }
+    }
+
+    // --- LOGIN LOGS MODAL (ADMIN) ---
+    window.openLoginLogsModal = () => {
+      document.getElementById("login-logs-modal").classList.remove("hidden");
+      renderLoginLogsModal();
+    };
+    window.closeLoginLogsModal = () => {
+      document.getElementById("login-logs-modal").classList.add("hidden");
+    };
+
+    function renderLoginLogsModal() {
+      const sumEl = document.getElementById("login-logs-summary");
+      const tbody = document.getElementById("login-logs-tbody");
+      if (!sumEl || !tbody) return;
+
+      const byUser = {};
+      loginLogsList.forEach(l => {
+        const em = l.email || "Άγνωστο";
+        byUser[em] = (byUser[em] || 0) + 1;
+      });
+
+      const entries = Object.entries(byUser).sort((a, b) => b[1] - a[1]);
+      sumEl.innerHTML = entries.length > 0
+        ? entries.slice(0, 6).map(([em, cnt]) => `
+            <div class="bg-slate-850 border border-slate-800 rounded-xl p-3">
+              <span class="text-[11px] text-slate-400 block truncate">${em}</span>
+              <strong class="text-sm text-amber-400">${cnt} είσοδοι</strong>
+            </div>
+          `).join("")
+        : `<div class="bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Δεν υπάρχουν στατιστικά ακόμα.</div>`;
+
+      tbody.innerHTML = loginLogsList.length > 0
+        ? loginLogsList.map(l => {
+            const dt = l.timestamp ? new Date(l.timestamp).toLocaleString("el-GR") : "--";
+            return `
+              <tr>
+                <td class="px-4 py-2.5 text-slate-200 font-medium">${l.email || "--"}</td>
+                <td class="px-4 py-2.5 text-slate-400">${dt}</td>
+                <td class="px-4 py-2.5 text-slate-400">${l.device || "--"}</td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">Δεν υπάρχουν καταγραφές ακόμα.</td></tr>`;
+    }
+
+    // --- RENDER SOLIS PARK DASHBOARD ---
+    function renderSolisDashboard(data) {
+      if (!data) return;
+      const pac = Number(data.total_pac_kw || 0);
+      const today = Number(data.total_etoday_kwh || 0);
+      let monthKwh = Number(data.total_emonth_kwh || 0);
+      if (monthKwh <= 0 && data.history && Array.isArray(data.history.daily)) {
+        monthKwh = data.history.daily.reduce((s, d) => s + Number(d.kwh || 0), 0);
+      }
+      const monthMwh = monthKwh / 1000.0;
+      const online = Number(data.online_inverters || 0);
+      const total = Number(data.total_inverters || 5);
+
+      document.getElementById("kpi-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("kpi-today").textContent = `${today.toFixed(1)} kWh`;
+      document.getElementById("kpi-today-eur").textContent = `Εκτ. Έσοδα: ${(today * 0.07).toFixed(2)} €`;
+      document.getElementById("kpi-month").textContent = `${monthMwh.toFixed(2)} MWh`;
+      document.getElementById("kpi-month-eur").textContent = `Εκτ. Έσοδα: ${(monthKwh * 0.07).toFixed(2)} €`;
+      document.getElementById("kpi-inverters").textContent = `${online} / ${total + 5}`;
+
+      document.getElementById("solis-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("solis-today").textContent = `${today.toFixed(1)} kWh`;
+      document.getElementById("solis-month").textContent = `${monthMwh.toFixed(2)} MWh`;
+
+      const updatedStr = data.updated_at ? new Date(data.updated_at).toLocaleString("el-GR") : "--";
+      document.getElementById("last-updated-text").textContent = `Τελευταία ενημέρωση: ${updatedStr}`;
+
+      const badge = document.getElementById("solis-status-badge");
+      if (online === total && total > 0) {
+        badge.textContent = `Online (${online}/${total})`;
+        badge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium";
+      } else {
+        badge.textContent = `Offline (${online}/${total})`;
+        badge.className = "text-xs px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-400 font-medium";
+      }
+
+      // Update Header Live Flow Widget
+      const grHour = parseInt(new Intl.DateTimeFormat("el-GR", { timeZone: "Europe/Athens", hour: "2-digit", hour12: false }).format(new Date()), 10);
+      const isNight = grHour < 6 || grHour >= 20;
+      const gProd = document.getElementById("hdr-flow-producing");
+      const gFault = document.getElementById("hdr-flow-fault");
+      const gSleep = document.getElementById("hdr-flow-sleep");
+      const animLine = document.getElementById("hdr-flow-animated-line");
+
+      if (online === 0 && !isNight) {
+        gProd.classList.add("hidden");
+        gSleep.classList.add("hidden");
+        gFault.classList.remove("hidden");
+      } else if (pac > 0.5) {
+        gFault.classList.add("hidden");
+        gSleep.classList.add("hidden");
+        gProd.classList.remove("hidden");
+        const speedSec = Math.max(0.45, Math.min(2.2, 350 / Math.max(pac, 10))).toFixed(2);
+        animLine.style.setProperty("--flow-speed", `${speedSec}s`);
+      } else {
+        gProd.classList.add("hidden");
+        gFault.classList.add("hidden");
+        gSleep.classList.remove("hidden");
+      }
+
+      // Outage Banner Check
+      const banner = document.getElementById("outage-banner");
+      if (online < total && !isNight) {
+        banner.classList.remove("hidden");
+        if (online === 0) {
+          document.getElementById("outage-banner-title").textContent = "ΠΡΟΣΟΧΗ: Πιθανή Διακοπή Ρεύματος / Πτώση Ασφάλειας (KOUTSOKOSTAS STAVROS)";
+          document.getElementById("outage-banner-desc").textContent = "Και τα 5 ενεργά inverters εμφανίζονται Offline εν ώρα ηλιοφάνειας. Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ.";
+        } else {
+          document.getElementById("outage-banner-title").textContent = `ΠΡΟΣΟΧΗ: ${total - online} Inverter Εκτός Λειτουργίας (KOUTSOKOSTAS STAVROS)`;
+          document.getElementById("outage-banner-desc").textContent = "Εντοπίστηκε inverter Offline εν ώρα ηλιοφάνειας. Πατήστε Αναφορά Προβλήματος για άμεση ενημέρωση.";
+        }
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      // Inverters Table
+      const inverters = data.inverters || [];
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((a, b) => a + Number(b.etoday_kwh || 0), 0) / inverters.length
+        : 0;
+
+      const tbody = document.getElementById("solis-inverters-body");
+      tbody.innerHTML = inverters.map(inv => {
+        const sfx = String(inv.sn || "").slice(-3);
+        const z = INVERTER_ZONES[sfx] || { color: "#94a3b8", zoneName: "Ζώνη" };
+        const invToday = Number(inv.etoday_kwh || 0);
+        const diffPct = avgToday > 5 ? ((invToday - avgToday) / avgToday) * 100 : 0;
+        const diffColor = diffPct <= -8 ? "text-red-400" : (diffPct >= 0 ? "text-emerald-400" : "text-slate-400");
+        const statusHtml = inv.online
+          ? `<span class="inline-flex items-center gap-1.5 text-emerald-400 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Online</span>`
+          : `<span class="inline-flex items-center gap-1.5 text-red-400 text-xs font-medium"><span class="w-2 h-2 rounded-full bg-red-500"></span>Offline</span>`;
+
+        return `
+          <tr onclick="selectInverterZone('${sfx}')" class="hover:bg-slate-850/70 transition cursor-pointer">
+            <td class="px-5 py-3.5">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${z.color}"></span>
+                <div>
+                  <div class="font-bold text-white text-xs sm:text-sm">${inv.name} <span class="text-slate-400 font-normal text-xs">• ${z.zoneName}</span></div>
+                  <div class="text-[11px] font-mono text-slate-500">${inv.sn}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-5 py-3.5">${statusHtml}</td>
+            <td class="px-5 py-3.5 font-bold text-amber-400 text-xs sm:text-sm">${Number(inv.pac_kw || 0).toFixed(2)} kW</td>
+            <td class="px-5 py-3.5 text-slate-200 text-xs sm:text-sm">${invToday.toFixed(1)} kWh</td>
+            <td class="px-5 py-3.5 font-semibold ${diffColor} text-xs">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%</td>
+            <td class="px-5 py-3.5 text-slate-300 text-xs sm:text-sm">${(Number(inv.emonth_kwh || 0) / 1000).toFixed(2)} MWh</td>
+            <td class="px-5 py-3.5 text-slate-400 text-xs">${Number(inv.temp_c || 0).toFixed(1)} °C</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // --- INTERACTIVE SITE MAP & INVERTER / SUBSTATION INSPECTOR ---
+    window.setSiteMapMode = (mode) => {
+      siteMapMode = mode;
+      document.getElementById("btn-map-cad").className = mode === "cad"
+        ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+        : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      document.getElementById("btn-map-health").className = mode === "health"
+        ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+        : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      renderInteractiveSiteMap();
+    };
+
+    window.togglePhotoReal = () => {
+      isPhotoReal = !isPhotoReal;
+      const img = document.getElementById("drone-bg-img");
+      const grid = document.getElementById("svg-bg-grid");
+      if (img) img.classList.toggle("hidden", !isPhotoReal);
+      if (grid) grid.classList.toggle("hidden", isPhotoReal);
+      renderInteractiveSiteMap();
+    };
+
+    window.toggleAlignPanel = () => {
+      document.getElementById("map-align-bar").classList.toggle("hidden");
+    };
+
+    window.updateMapAlign = () => {
+      const x = document.getElementById("align-x").value;
+      const y = document.getElementById("align-y").value;
+      const sx = document.getElementById("align-sx").value / 100;
+      const sy = document.getElementById("align-sy").value / 100;
+      document.getElementById("svg-master-transform").setAttribute("transform", `translate(${x}, ${y}) scale(${sx}, ${sy})`);
+    };
+
+    window.resetMapAlign = () => {
+      document.getElementById("align-x").value = 0;
+      document.getElementById("align-y").value = 0;
+      document.getElementById("align-sx").value = 100;
+      document.getElementById("align-sy").value = 100;
+      updateMapAlign();
+    };
+
+    window.selectInverterZone = (sfx) => {
+      selectedInverterSuffix = sfx;
+      renderInteractiveSiteMap();
+    };
+
+    function renderInteractiveSiteMap() {
+      const s = latestSolisData || {};
+      const inverters = s.inverters || [];
+      const invBySfx = {};
+      inverters.forEach(i => { invBySfx[String(i.sn || "").slice(-3)] = i; });
+
+      const totalPac = Number(s.total_pac_kw || 0);
+      const subKw = document.getElementById("svg-substation-kw");
+      const gridKw = document.getElementById("svg-grid-export-kw");
+      if (subKw) subKw.textContent = `${totalPac.toFixed(1)} kW`;
+      if (gridKw) gridKw.textContent = `${totalPac.toFixed(1)} kW`;
+
+      const avgToday = inverters.length > 0
+        ? inverters.reduce((a, b) => a + Number(b.etoday_kwh || 0), 0) / inverters.length
+        : 0;
+
+      // Render 29 PV Tables
+      const tablesLayer = document.getElementById("svg-tables-layer");
+      if (tablesLayer) {
+        tablesLayer.innerHTML = PARK_TABLES.map(t => {
+          const z = INVERTER_ZONES[t.sn];
+          const liveInv = invBySfx[t.sn];
+          const isSelected = (selectedInverterSuffix === t.sn || selectedInverterSuffix === "substation");
+
+          let fillColor = z ? z.color : "#38bdf8";
+          if (siteMapMode === "health" && liveInv) {
+            if (!liveInv.online) fillColor = "#ef4444";
+            else if (avgToday > 10 && ((liveInv.etoday_kwh - avgToday) / avgToday) * 100 <= -8) fillColor = "#f59e0b";
+            else fillColor = "#10b981";
+          }
+
+          const fillOpacity = isPhotoReal ? (isSelected ? "0.45" : "0.22") : (isSelected ? "0.42" : "0.18");
+          const strokeWidth = isSelected ? "2" : "1";
+          return `
+            <g onclick="selectInverterZone('${t.sn}')" style="cursor:pointer">
+              <rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="3"
+                fill="${fillColor}" fill-opacity="${fillOpacity}"
+                stroke="${fillColor}" stroke-width="${strokeWidth}" />
+              <text x="${t.x + t.w / 2}" y="${t.y + t.h / 2 + 3.5}" text-anchor="middle"
+                fill="#f8fafc" font-size="9" font-weight="600" opacity="0.85">${t.label}</text>
+            </g>
+          `;
+        }).join("");
+      }
+
+      // Render 5 Inverter Badges on Map
+      const invLayer = document.getElementById("svg-inverters-layer");
+      if (invLayer) {
+        invLayer.innerHTML = Object.values(INVERTER_ZONES).map(z => {
+          const liveInv = invBySfx[z.suffix];
+          const pac = liveInv ? Number(liveInv.pac_kw || 0).toFixed(1) : "0.0";
+          const isOnline = liveInv ? liveInv.online : true;
+          const isSel = selectedInverterSuffix === z.suffix;
+          const isLeft = z.invX < 500;
+          const badgeX = isLeft ? z.invX - 108 : z.invX + 12;
+
+          return `
+            <g onclick="selectInverterZone('${z.suffix}')" style="cursor:pointer">
+              <circle cx="${z.invX}" cy="${z.invY}" r="${isSel ? 8 : 6}" fill="${isOnline ? z.color : '#ef4444'}" stroke="#0f172a" stroke-width="2" />
+              <rect x="${badgeX}" y="${z.invY - 13}" width="96" height="26" rx="6"
+                fill="#0f172a" stroke="${isSel ? '#fbbf24' : (isOnline ? z.color : '#ef4444')}" stroke-width="${isSel ? 2.2 : 1.3}" />
+              <text x="${badgeX + 30}" y="${z.invY + 3.5}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="800" font-family="monospace">${pac} kW</text>
+              <text x="${badgeX + 74}" y="${z.invY + 3.5}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="700">${z.shortName}</text>
+            </g>
+          `;
+        }).join("");
+      }
+
+      // Live Callout + Right Inspector Panel
+      const callout = document.getElementById("svg-live-callout");
+      const pillsEl = document.getElementById("insp-quick-pills");
+      if (pillsEl) {
+        const subActive = selectedInverterSuffix === "substation";
+        const subPill = `<button onclick="selectInverterZone('substation')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${subActive ? "bg-amber-500/20 text-amber-300 border-amber-500" : "bg-slate-850 text-slate-300 border-slate-700 hover:border-slate-500"}">⚡ Υ/Σ Σύνολο</button>`;
+        const invPills = Object.values(INVERTER_ZONES).map(z => {
+          const active = selectedInverterSuffix === z.suffix;
+          return `
+            <button onclick="selectInverterZone('${z.suffix}')"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer flex items-center gap-1.5 ${active ? "bg-slate-800 text-white border-amber-500" : "bg-slate-850 text-slate-400 border-slate-800 hover:text-white"}">
+              <span class="w-2 h-2 rounded-full" style="background:${z.color}"></span>${z.shortName}
+            </button>
+          `;
+        }).join("");
+        pillsEl.innerHTML = subPill + invPills;
+      }
+
+      if (selectedInverterSuffix === "substation") {
+        const loadPct = Math.round((totalPac / 499.8) * 100);
+        const avgTemp = inverters.length > 0
+          ? (inverters.reduce((a, b) => a + Number(b.temp_c || 0), 0) / inverters.length).toFixed(1)
+          : "0.0";
+        const monthMwh = (Number(s.total_emonth_kwh || 0) / 1000).toFixed(2);
+
+        if (callout) {
+          callout.setAttribute("transform", "translate(390, 95)");
+          callout.innerHTML = `
+            <rect width="230" height="58" rx="10" fill="#090d16" fill-opacity="0.94" stroke="#10b981" stroke-width="1.8" />
+            <text x="115" y="18" text-anchor="middle" fill="#a7f3d0" font-size="10" font-weight="bold">⚡ Υ/Σ ΣΥΝΟΛΟ ΠΑΡΚΟΥ (5/5 INVERTERS)</text>
+            <text x="115" y="42" text-anchor="middle" fill="#fbbf24" font-size="16" font-weight="800" font-family="monospace">${totalPac.toFixed(2)} kW <tspan fill="#34d399" font-size="11">(${loadPct}% • ${Number(s.total_etoday_kwh || 0).toFixed(0)} kWh)</tspan></text>
+          `;
+        }
+
+        document.getElementById("insp-color-dot").style.background = "#10b981";
+        document.getElementById("insp-title").textContent = "Υποσταθμός Υ/Σ — Σύνολο Πάρκου (499,8 kWp)";
+        const badge = document.getElementById("insp-badge");
+        badge.textContent = `${s.online_inverters || 0}/${s.total_inverters || 5} Online`;
+        badge.className = "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold";
+        document.getElementById("insp-live-kw").textContent = `${totalPac.toFixed(2)} kW`;
+        document.getElementById("insp-load-pct").textContent = `(${loadPct}% φορτίο)`;
+        document.getElementById("insp-temp").textContent = `${avgTemp} °C (Μ.Ο.)`;
+        document.getElementById("insp-sn").textContent = "ΕΔΡΕΘ: 17587 • Plant 105B60";
+        document.getElementById("insp-loc").textContent = "Νοτιο-Ανατολικά • Έξοδος ΔΕΔΔΗΕ";
+        document.getElementById("insp-today").textContent = `${Number(s.total_etoday_kwh || 0).toFixed(1)} kWh`;
+        document.getElementById("insp-diff").textContent = `${monthMwh} MWh (Μήνας)`;
+        document.getElementById("insp-tables-desc").textContent = "Συνολική έξοδος και των 5 inverters (Solis-1 έως Solis-5 • 29 τραπέζια Φ/Β) μέσω του Υποσταθμού Μέσης Τάσης προς το δίκτυο του ΔΕΔΔΗΕ.";
+        return;
+      }
+
+      const z = INVERTER_ZONES[selectedInverterSuffix] || INVERTER_ZONES["007"];
+      const liveInv = invBySfx[z.suffix];
+      const pac = liveInv ? Number(liveInv.pac_kw || 0) : 0;
+      const today = liveInv ? Number(liveInv.etoday_kwh || 0) : 0;
+      const temp = liveInv ? Number(liveInv.temp_c || 0) : 0;
+      const isOnline = liveInv ? liveInv.online : true;
+      const loadPct = Math.round((pac / 100.0) * 100);
+      const diffPct = avgToday > 5 ? ((today - avgToday) / avgToday) * 100 : 0;
+
+      if (callout) {
+        const cx = Math.max(60, Math.min(680, z.invX - 115));
+        const cy = Math.max(70, z.invY - 82);
+        callout.setAttribute("transform", `translate(${cx}, ${cy})`);
+        callout.innerHTML = `
+          <rect width="230" height="58" rx="10" fill="#090d16" fill-opacity="0.94" stroke="${z.color}" stroke-width="1.8" />
+          <text x="115" y="18" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="bold">${z.shortName} • SN: ${z.fullSn}</text>
+          <text x="115" y="42" text-anchor="middle" fill="#fbbf24" font-size="16" font-weight="800" font-family="monospace">⚡ ${pac.toFixed(2)} kW <tspan fill="#34d399" font-size="11">(${loadPct}% • ${today.toFixed(0)} kWh)</tspan></text>
+        `;
+      }
+
+      document.getElementById("insp-color-dot").style.background = z.color;
+      document.getElementById("insp-title").textContent = `${z.shortName} — ${z.zoneName}`;
+      const badge = document.getElementById("insp-badge");
+      badge.textContent = isOnline ? "Online" : "Offline";
+      badge.className = isOnline
+        ? "text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold"
+        : "text-[11px] px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 font-semibold";
+
+      document.getElementById("insp-live-kw").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("insp-load-pct").textContent = `(${loadPct}% φορτίο)`;
+      document.getElementById("insp-temp").textContent = `${temp.toFixed(1)} °C`;
+      document.getElementById("insp-sn").textContent = z.fullSn;
+      document.getElementById("insp-loc").textContent = z.location;
+      document.getElementById("insp-today").textContent = `${today.toFixed(1)} kWh`;
+      document.getElementById("insp-diff").textContent = `${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}% vs Μ.Ο.`;
+      document.getElementById("insp-tables-desc").textContent = z.tablesDesc;
+    }
+
+    // --- SOLIS HISTORY CHART ---
+    window.setSolisChartMode = (mode) => {
+      solisChartMode = mode;
+      ["daily", "monthly", "yearly", "compare"].forEach(m => {
+        const btn = document.getElementById(`btn-solis-${m}`);
+        if (btn) {
+          btn.className = m === mode
+            ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+            : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+        }
+      });
+      renderSolisHistoryChart();
+    };
+
+    function renderSolisHistoryChart() {
+      const canvas = document.getElementById("solisHistoryChart");
+      if (!canvas) return;
+      const hist = (latestSolisData && latestSolisData.history) || {};
+      const subEl = document.getElementById("solis-chart-subtitle");
+
+      let labels = [];
+      let values = [];
+      let barColor = "#10b981";
+
+      if (solisChartMode === "daily") {
+        subEl.textContent = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
+        const arr = hist.daily || [];
+        labels = arr.map(x => String(x.date || "").slice(5).split("-").reverse().join("/"));
+        values = arr.map(x => Number(x.kwh || 0));
+        barColor = "#10b981";
+      } else if (solisChartMode === "monthly" || solisChartMode === "compare") {
+        subEl.textContent = "Μηνιαία παραγωγή τρέχοντος έτους (kWh)";
+        const arr = hist.monthly || [];
+        const mNames = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+        labels = arr.map(x => {
+          const mIdx = parseInt(String(x.month || "").split("-")[1], 10) - 1;
+          return mNames[mIdx] || x.month;
+        });
+        values = arr.map(x => Number(x.kwh || 0));
+        barColor = "#38bdf8";
+      } else {
+        subEl.textContent = "Ετήσια παραγωγή πάρκου (kWh)";
+        const arr = hist.yearly || [];
+        labels = arr.map(x => x.year);
+        values = arr.map(x => Number(x.kwh || 0));
+        barColor = "#f59e0b";
+      }
+
+      const sum = values.reduce((a, b) => a + b, 0);
+      const nonZero = values.filter(v => v > 0);
+      const avg = nonZero.length > 0 ? sum / nonZero.length : 0;
+      document.getElementById("solis-chart-sum").textContent = `${sum.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      document.getElementById("solis-chart-avg").textContent = `${avg.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      document.getElementById("solis-chart-eur").textContent = `${(sum * 0.07).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+      if (solisHistoryChartInstance) solisHistoryChartInstance.destroy();
+      solisHistoryChartInstance = new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Παραγωγή (kWh)",
+            data: values,
+            backgroundColor: barColor,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} kWh` } }
+          }
+        }
+      });
+    }
+
+    // --- NAVIGATION TABS ---
     window.switchTab = (tab) => {
       document.getElementById("view-parks").classList.toggle("hidden", tab !== "parks");
       document.getElementById("view-finance").classList.toggle("hidden", tab !== "finance");
       document.getElementById("view-solaredge").classList.toggle("hidden", tab !== "solaredge");
       document.getElementById("view-enex").classList.toggle("hidden", tab !== "enex");
 
-      // Όταν είμαστε στην 3η καρτέλα (Στέγη), κρύβουμε τα σύνολα των πάρκων 1 MW & το compact bar της στέγης
       const portfolioKpis = document.getElementById("portfolio-top-kpis");
       if (portfolioKpis) portfolioKpis.classList.toggle("hidden", tab === "solaredge");
       const miniCard = document.getElementById("home-rooftop-mini-card");
@@ -1015,7 +1675,172 @@
       }
       if (tab === "enex") renderEnexView();
     };
-// ... existing code ... -->
+
+    // --- SOLAREDGE HOME ROOFTOP PV (9.9 kWp — ADMIN ONLY) ---
+    function getRooftopTariffForYear(yearStr) {
+      const y = parseInt(String(yearStr || "2026"), 10);
+      return (!isNaN(y) && y <= 2015) ? 0.495 : 0.295;
+    }
+
+    function renderSolarEdgeDashboard(data) {
+      if (!data) return;
+      const pac = Number(data.current_power_kw || 0);
+      const today = Number(data.today_kwh || 0);
+      const month = Number(data.month_kwh || 0);
+      const year = Number(data.year_kwh || 0);
+      const lifeMwh = Number(data.lifetime_kwh || 0) / 1000.0;
+
+      document.getElementById("se-pac").textContent = `${pac.toFixed(2)} kW`;
+      document.getElementById("se-today").textContent = `${today.toFixed(2)} kWh`;
+      document.getElementById("se-month").textContent = `${month.toFixed(1)} kWh`;
+      document.getElementById("se-lifetime").textContent = `${lifeMwh.toFixed(2)} MWh`;
+
+      const miniStats = document.getElementById("se-mini-stats");
+      if (miniStats) miniStats.textContent = `${pac.toFixed(2)} kW • ${today.toFixed(2)} kWh σήμερα`;
+
+      const todayEurEl = document.getElementById("se-today-eur");
+      const monthEurEl = document.getElementById("se-month-eur");
+      const lifeEurEl = document.getElementById("se-lifetime-eur");
+      if (todayEurEl) todayEurEl.textContent = `Εκτ. Έσοδα: ${(today * 0.295).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € (0,295 €/kWh)`;
+      if (monthEurEl) monthEurEl.textContent = `Εκτ. Έσοδα: ${(month * 0.295).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € (0,295 €/kWh)`;
+
+      let totalLifeEur = 0;
+      const yearlyArr = (data.history && data.history.yearly) || [];
+      if (yearlyArr.length > 0) {
+        totalLifeEur = yearlyArr.reduce((acc, item) => acc + Number(item.kwh || 0) * getRooftopTariffForYear(item.year), 0);
+      } else {
+        totalLifeEur = Number(data.lifetime_kwh || 0) * 0.295;
+      }
+      if (lifeEurEl) lifeEurEl.textContent = `Συν. Έσοδα: ${totalLifeEur.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+      const yearEl = document.getElementById("se-year-kwh");
+      if (yearEl) {
+        yearEl.textContent = `${year.toLocaleString("el-GR", { maximumFractionDigits: 0 })} kWh (~${(year * 0.295).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €)`;
+      }
+
+      if (data.updated_at) {
+        const dtStr = new Date(data.updated_at).toLocaleString("el-GR");
+        document.getElementById("se-updated-text").textContent = `Πενταπλάτανος Γιαννιτσών • Εγκατάσταση: Οκτ 2012 • Ενημέρωση: ${dtStr}`;
+      }
+    }
+
+    window.setSolarEdgeChartMode = (mode) => {
+      solarEdgeChartMode = mode;
+      ["daily", "monthly", "yearly", "compare"].forEach(m => {
+        const btn = document.getElementById(`btn-se-${m}`);
+        if (btn) {
+          btn.className = m === mode
+            ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
+            : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+        }
+      });
+      renderSolarEdgeChart();
+    };
+
+    function renderSolarEdgeChart() {
+      const canvas = document.getElementById("solarEdgeHistoryChart");
+      if (!canvas) return;
+      const hist = (latestSolarEdgeData && latestSolarEdgeData.history) || {};
+      const subEl = document.getElementById("se-chart-subtitle");
+      const rateLbl = document.getElementById("se-rate-label");
+
+      if (solarEdgeChartInstance) solarEdgeChartInstance.destroy();
+
+      if (solarEdgeChartMode === "compare") {
+        subEl.textContent = "Σύγκριση μηνιαίας παραγωγής ανά έτος (kWh)";
+        if (rateLbl) rateLbl.textContent = "Εκτ. Έσοδα Στέγης (0,295 €/kWh):";
+        const mNames = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+        const byYear = hist.monthly_by_year || {};
+        const years = Object.keys(byYear).sort();
+        const palette = ["#64748b", "#a855f7", "#38bdf8", "#10b981", "#f59e0b"];
+
+        const datasets = years.map((yr, idx) => ({
+          label: yr,
+          data: byYear[yr] || [],
+          backgroundColor: palette[idx % palette.length],
+          borderRadius: 4
+        }));
+
+        const allVals = years.flatMap(y => byYear[y] || []);
+        const totalSum = allVals.reduce((a, b) => a + Number(b || 0), 0);
+        document.getElementById("se-chart-sum").textContent = `${totalSum.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+        document.getElementById("se-chart-avg").textContent = `${years.length} έτη`;
+        document.getElementById("se-chart-eur").textContent = `${(totalSum * 0.295).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+        solarEdgeChartInstance = new Chart(canvas, {
+          type: "bar",
+          data: { labels: mNames, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
+              y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} kWh` } }
+            }
+          }
+        });
+        return;
+      }
+
+      let labels = [];
+      let values = [];
+      let barColor = "#10b981";
+      let totalEur = 0;
+
+      if (solarEdgeChartMode === "daily") {
+        subEl.textContent = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
+        if (rateLbl) rateLbl.textContent = "Εκτ. Έσοδα Στέγης (0,295 €/kWh):";
+        const arr = hist.daily || [];
+        labels = arr.map(x => String(x.date || "").slice(5).split("-").reverse().join("/"));
+        values = arr.map(x => Number(x.kwh || 0));
+        barColor = "#10b981";
+        totalEur = values.reduce((a, b) => a + b, 0) * 0.295;
+      } else if (solarEdgeChartMode === "monthly") {
+        subEl.textContent = "Μηνιαία παραγωγή τρέχοντος έτους (kWh)";
+        if (rateLbl) rateLbl.textContent = "Εκτ. Έσοδα Στέγης (0,295 €/kWh):";
+        const arr = hist.monthly || [];
+        const mNames = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+        labels = arr.map(x => {
+          const mIdx = parseInt(String(x.month || "").split("-")[1], 10) - 1;
+          return mNames[mIdx] || x.month;
+        });
+        values = arr.map(x => Number(x.kwh || 0));
+        barColor = "#38bdf8";
+        totalEur = values.reduce((a, b) => a + b, 0) * 0.295;
+      } else {
+        subEl.textContent = "Ετήσια παραγωγή στέγης από το 2012 (kWh)";
+        if (rateLbl) rateLbl.textContent = "Εκτ. Έσοδα (0,495€ ≤2015 • 0,295€ ≥2016):";
+        const arr = hist.yearly || [];
+        labels = arr.map(x => x.year);
+        values = arr.map(x => Number(x.kwh || 0));
+        barColor = "#f59e0b";
+        totalEur = arr.reduce((acc, item) => acc + Number(item.kwh || 0) * getRooftopTariffForYear(item.year), 0);
+      }
+
+      const sum = values.reduce((a, b) => a + b, 0);
+      const nonZero = values.filter(v => v > 0);
+      const avg = nonZero.length > 0 ? sum / nonZero.length : 0;
+
+      document.getElementById("se-chart-sum").textContent = `${sum.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      document.getElementById("se-chart-avg").textContent = `${avg.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
+      document.getElementById("se-chart-eur").textContent = `${totalEur.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+
+      solarEdgeChartInstance = new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Παραγωγή Στέγης (kWh)",
+            data: values,
+            backgroundColor: barColor,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
           scales: {
             x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
             y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} kWh` } }
@@ -1097,13 +1922,11 @@
           }
         }
 
-        // Αν υπάρχουν αρνητικές ή μηδενικές τιμές αύριο (ή σήμερα), ανάβουμε κόκκινη κουκκίδα στο tab
         const checkTarget = enexCache.tomorrow.slots.length > 0 ? enexCache.tomorrow : enexCache.today;
         const hasNegOrZero = (checkTarget?.slots || []).some(s => s.isPark && s.mwh <= 0);
         const dotEl = document.getElementById("enex-tab-alert-dot");
         if (dotEl) dotEl.classList.toggle("hidden", !hasNegOrZero);
 
-        // Αν βγήκαν ήδη οι αυριανές τιμές, τις προεπιλέγουμε αυτόματα!
         if (enexCache.tomorrow.slots.length > 0) {
           enexDayMode = "tomorrow";
           const bToday = document.getElementById("btn-enex-today");
@@ -1196,7 +2019,6 @@
       nzEl.className = totalAlertHours > 0 ? "text-2xl font-extrabold text-red-400 mt-1" : "text-2xl font-extrabold text-emerald-400 mt-1";
       document.getElementById("enex-kpi-negzero-sub").textContent = `Αρν: ${negHours.toFixed(2)}h • Μηδ: ${zeroHours.toFixed(2)}h`;
 
-      // Banner Σύνοψης (όπως στο dam_watch.py)
       const banner = document.getElementById("enex-alert-banner");
       const iconEl = document.getElementById("enex-alert-icon");
       const titleEl = document.getElementById("enex-alert-title");
@@ -1321,7 +2143,6 @@
       progCount.textContent = "0 / 0";
       progBar.style.width = "3%";
 
-      // Συλλογή δεικτών (όχι buffers!) ώστε να μην γεμίζει η RAM
       const tasks = [];
       for (const file of files) {
         if (file.name.toLowerCase().endsWith(".zip")) {
@@ -1363,7 +2184,7 @@
         try {
           let buf = await task.getBuffer();
           const text = await extractPdfTextFromBuffer(buf);
-          buf = null; // Άμεση αποδέσμευση RAM
+          buf = null;
           const rec = parseFinancialPdfText(text, task.name);
           if (rec) {
             batchBuffer.push(rec);
@@ -1374,7 +2195,6 @@
           console.warn("Παράλειψη αρχείου:", task.name, err);
         }
 
-        // Αποθήκευση ανά 25 αρχεία & μικρή παύση για να αδειάζει ο Garbage Collector του Safari
         if (batchBuffer.length >= 25 || i === tasks.length - 1) {
           try {
             await flushBatchToFirestore(batchBuffer);
@@ -1411,7 +2231,6 @@
       const park = isKoutsokostas ? "KOUTSOKOSTAS STAVROS (Solis)" : "VAVOULIDIS GEORGIOS (Fronius)";
       const parkSlug = isKoutsokostas ? "koutsokostas" : "vavoulidis";
 
-      // 1. ΕΒΔΟΜΑΔΙΑΙΑ ΕΚΚΑΘΑΡΙΣΗ ΠΑΡΑΓΩΓΗΣ (Weekly_Clearing)
       if (text.includes("Weekly Clearing") || fileName.includes("Weekly_Clearing")) {
         const fileDates = fileName.match(/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/);
         const textDates = text.match(/(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
@@ -1440,8 +2259,7 @@
         };
       }
 
-      // 2. ΕΝΗΜΕΡΩΤΙΚΟ ΣΗΜΕΙΩΜΑ ΕΒΔΟΜΑΔΙΑΙΑΣ ΠΛΗΡΩΜΗΣ (Payment_Note)
-      if (text.includes("ΑΝΑΛΥΣΗΣ ΤΗΣ ΕΒΔΟΜΑΔΑΙΑΣ ΠΛΗΡΩΜΗΣ") || text.includes("ΑΝΑΛΥΣΗΣ ΤΗΣ ΕΒΔΟΜΑΔΙΑΙΑΣ ΠΛΗΡΩΜΗΣ") || fileName.includes("Payment_Note")) {
+      if (text.includes("ΑΝΑΛΥΣΗΣ ΤΗΣ ΕΒΔΟΜΑΔΑΙΑΣ ΠΛΗΡΩΜΗΣ") || fileName.includes("Payment_Note")) {
         const fileDates = fileName.match(/(\d{4})(\d{2})(\d{2})_(\d{4})(\d{2})(\d{2})/);
         const textDates = text.match(/(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
         const monthKey = fileDates ? `${fileDates[1]}-${fileDates[2]}`
@@ -1475,7 +2293,6 @@
         };
       }
 
-      // 3. ΤΙΜΟΛΟΓΙΟ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ OPTIMUS (OE_INVOICE - συμψηφίζεται στο OE_SETTLEMENT)
       if (text.includes("ΤΙΜΟΛΟΓΙΟ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ") || fileName.includes("OE_INVOICE")) {
         const fileMonth = fileName.match(/^(\d{4})(\d{2})_/);
         const monthKey = fileMonth ? `${fileMonth[1]}-${fileMonth[2]}` : new Date().toISOString().slice(0, 7);
@@ -1499,7 +2316,6 @@
         };
       }
 
-      // 4. ΜΗΝΙΑΙΑ ΕΚΚΑΘΑΡΙΣΗ / ΑΥΤΟΤΙΜΟΛΟΓΗΣΗ (OE_SETTLEMENT)
       if (text.includes("ΕΚΚΑΘΑΡΙΣΗΣ") || text.includes("ΑΥΤΟΤΙΜΟΛΟΓΗΣΗ") || fileName.includes("OE_SETTLEMENT")) {
         const fileMonth = fileName.match(/^(\d{4})(\d{2})_/);
         const textPeriod = text.match(/(\d{2})\s*\/\s*(\d{2})\s*-\s*(\d{2})\s*\/\s*(\d{2})\s*\/\s*(\d{4})/);
@@ -1546,7 +2362,6 @@
         };
       }
 
-      // 5. ΔΑΠΕΕΠ ΕΝΙΣΧΥΣΗ
       const amountMatch = text.match(/(?:Σύνολο|Πληρωτέο|Καθαρή Αξία)[^\d]*([\d.,]+)/i);
       const periodMatch = text.match(/(\d{2})\/(\d{4})/);
       const monthKey = periodMatch ? `${periodMatch[2]}-${periodMatch[1]}` : new Date().toISOString().slice(0, 7);
@@ -1566,34 +2381,6 @@
         created_at: new Date().toISOString()
       };
     }
-
-    window.saveParsedSettlementsBulk = async () => {
-      if (!pendingParsedRecords || pendingParsedRecords.length === 0) return;
-      const btn = document.getElementById("save-parsed-btn");
-      btn.disabled = true;
-      btn.textContent = "Αποθήκευση στη βάση...";
-
-      try {
-        let savedCount = 0;
-        for (const rec of pendingParsedRecords) {
-          const { doc_id, ...payload } = rec;
-          if (doc_id) {
-            await setDoc(doc(db, "settlements", doc_id), payload, { merge: true });
-          } else {
-            await addDoc(collection(db, "settlements"), payload);
-          }
-          savedCount++;
-        }
-        document.getElementById("pdf-preview-box").classList.add("hidden");
-        pendingParsedRecords = [];
-        showToast(`✅ Αποθηκεύτηκαν επιτυχώς ${savedCount} παραστατικά!`);
-      } catch (e) {
-        showToast("Σφάλμα αποθήκευσης: " + e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Αποθήκευση Όλων στη Βάση";
-      }
-    };
 
     window.deleteSettlement = async (id) => {
       try {
@@ -1648,7 +2435,6 @@
     }
 
     function renderFinanceView(allRecords) {
-      // Υπολογισμός σύνοψης για τις 3 οπτικές κάρτες χαρτοφυλακίου
       const koutsRecords = allRecords.filter(r => {
         const p = String(r.park || "").toUpperCase();
         return p.includes("KOUTSOKOSTAS") || p.includes("SOLIS");
