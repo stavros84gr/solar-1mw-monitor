@@ -171,12 +171,10 @@
           </div>
           <button onclick="closeLoginLogsModal()" class="text-slate-400 hover:text-white text-lg px-2 cursor-pointer">✕</button>
         </div>
-
         <div class="p-5 overflow-y-auto space-y-4">
           <div id="login-logs-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="bg-slate-850 border border-slate-800 rounded-xl p-3 text-xs text-slate-400">Φόρτωση στατιστικών...</div>
           </div>
-
           <div class="border border-slate-800 rounded-xl overflow-hidden">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-850 text-slate-400 uppercase text-[11px]">
@@ -213,8 +211,8 @@
       </button>
     </div>
 
-    <!-- TOP KPI CARDS (1 MW PORTFOLIO) -->
-    <section id="portfolio-top-kpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- TOP KPI CARDS (1 MW PORTFOLIO + NEGATIVE/ZERO HOURS) -->
+    <section id="portfolio-top-kpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
         <p class="text-xs text-slate-400 font-medium">Συνολική Ισχύς (Live)</p>
         <p id="kpi-pac" class="text-2xl font-extrabold text-amber-400 mt-1">0.00 kW</p>
@@ -234,6 +232,15 @@
         <p class="text-xs text-slate-400 font-medium">Ενεργά Inverters</p>
         <p id="kpi-inverters" class="text-2xl font-extrabold text-white mt-1">0 / 10</p>
         <p class="text-xs text-slate-500 mt-1">Τιμή Αναφοράς: 70 €/MWh</p>
+      </div>
+      <div onclick="switchTab('enex')" id="kpi-neg-zero-card"
+        class="bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-5 transition cursor-pointer">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs text-slate-400 font-medium">Αρνητικές / Μηδενικές</p>
+          <span id="kpi-nz-day-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">Αύριο</span>
+        </div>
+        <p id="kpi-nz-main" class="text-sm sm:text-base font-extrabold text-emerald-400 mt-1.5 leading-snug">0.00 ώρες αρνητικές, 0.00 ώρες μηδενικές</p>
+        <p id="kpi-nz-sub" class="text-xs text-slate-500 mt-1">Ζώνη 06:00–20:59 • Πατήστε για γράφημα</p>
       </div>
     </section>
 
@@ -275,8 +282,6 @@
 
     <!-- TAB 1: PARKS & INVERTERS -->
     <div id="view-parks" class="space-y-6">
-
-      <!-- PARK 1: KOUTSOKOSTAS STAVROS (SOLIS) -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
         <div class="p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -522,8 +527,6 @@
 
     <!-- TAB 2: FINANCE & SETTLEMENTS (OPTIMUS & DAPEEP) -->
     <div id="view-finance" class="hidden space-y-6">
-
-      <!-- VISUAL PORTFOLIO SELECTOR CARDS -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <button onclick="setFinanceParkFilter('all')" id="fin-card-all"
           class="text-left p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-500/10 transition-all cursor-pointer relative overflow-hidden group">
@@ -586,7 +589,6 @@
         </button>
       </div>
 
-      <!-- FINANCIAL KPI SUMMARY -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <p class="text-xs text-slate-400 font-medium">Καθαρά Εισπραχθέντα (Σύνολο)</p>
@@ -610,7 +612,6 @@
         </div>
       </section>
 
-      <!-- COMPARATIVE CHART & BULK ZIP/PDF UPLOAD -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <div class="flex items-center justify-between mb-4">
@@ -664,7 +665,6 @@
         </div>
       </div>
 
-      <!-- MONTHLY GROUPED ACCORDION LEDGER -->
       <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -756,20 +756,29 @@
       </div>
     </div>
 
-    <!-- TAB 4: ENEXGROUP DAM LIVE & TOMORROW PRICES -->
+    <!-- TAB 4: ENEXGROUP / ENTSO-E DAY-AHEAD PRICES (TODAY & TOMORROW) -->
     <div id="view-enex" class="hidden space-y-6">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2.5">
               <h2 class="text-base font-bold text-white">⚡ Αγορά Επόμενης Ημέρας (EnExGroup / ENTSO-E GR)</h2>
-              <span id="enex-source-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">Live GR DAM</span>
+              <span id="enex-source-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Live GR DAM</span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">
-              Ανάλυση τιμών εκκαθάρισης (MCP) στη ζώνη λειτουργίας πάρκων <strong>06:00 – 20:59</strong> • Οι αυριανές τιμές δημοσιεύονται καθημερινά μετά τις 14:30.
-            </p>
+            <p class="text-xs text-slate-400 mt-0.5">Ανάλυση τιμών εκκαθάρισης (MCP) στη ζώνη λειτουργίας πάρκων <strong>06:00 – 20:59</strong> • Οι αυριανές τιμές δημοσιεύονται καθημερινά μετά τις 14:30.</p>
           </div>
+
           <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+              <button onclick="setEnexUnitMode('kwh')" id="btn-enex-unit-kwh"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition cursor-pointer">
+                €/kWh
+              </button>
+              <button onclick="setEnexUnitMode('mwh')" id="btn-enex-unit-mwh"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+                €/MWh
+              </button>
+            </div>
             <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
               <button onclick="setEnexDayMode('today')" id="btn-enex-today"
                 class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer">
@@ -787,41 +796,41 @@
           </div>
         </div>
 
-        <div id="enex-alert-banner" class="rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between gap-3">
-          <span id="enex-alert-text" class="font-semibold">Φόρτωση τιμών αγοράς...</span>
-          <span id="enex-date-badge" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 font-bold shrink-0">--</span>
+        <div id="enex-alert-banner" class="rounded-2xl p-4 bg-slate-950 border border-slate-800 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-3">
+          <span id="enex-alert-text">Φόρτωση τιμών αγοράς...</span>
+          <span id="enex-date-label" class="font-mono text-amber-300 font-semibold">--/--/----</span>
+        </div>
+
+        <div id="enex-neg-list-box" class="hidden rounded-2xl p-4 bg-red-950/50 border border-red-500/40 space-y-2">
+          <div class="text-xs font-bold text-red-300">🚨 Αναλυτικές Ώρες / 15λεπτα με Μηδενική ή Αρνητική Τιμή (06:00–20:59):</div>
+          <div id="enex-neg-list" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-            <p class="text-xs text-slate-400 font-medium">Μέση Τιμή (06:00–20:59)</p>
-            <p id="enex-avg-price" class="text-2xl font-extrabold text-amber-400 mt-1">-- €/MWh</p>
-            <p id="enex-avg-kwh" class="text-xs text-slate-500 mt-1">-- €/kWh</p>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+            <p class="text-xs text-slate-400">Μέση Τιμή (06:00–20:59)</p>
+            <p id="enex-avg-price" class="text-xl font-extrabold text-amber-400 mt-1">-- €/kWh</p>
+            <p id="enex-avg-kwh" class="text-xs text-slate-500 mt-0.5">-- €/MWh</p>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-            <p class="text-xs text-slate-400 font-medium">Χαμηλότερη Τιμή</p>
-            <p id="enex-min-price" class="text-2xl font-extrabold text-sky-400 mt-1">-- €/MWh</p>
-            <p id="enex-min-time" class="text-xs text-slate-500 mt-1">Ώρα: --</p>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+            <p class="text-xs text-slate-400">Χαμηλότερη Τιμή</p>
+            <p id="enex-min-price" class="text-xl font-extrabold text-sky-400 mt-1">-- €/kWh</p>
+            <p id="enex-min-time" class="text-xs text-slate-500 mt-0.5">Ώρα: --</p>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-            <p class="text-xs text-slate-400 font-medium">Υψηλότερη Τιμή</p>
-            <p id="enex-max-price" class="text-2xl font-extrabold text-emerald-400 mt-1">-- €/MWh</p>
-            <p id="enex-max-time" class="text-xs text-slate-500 mt-1">Ώρα: --</p>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+            <p class="text-xs text-slate-400">Υψηλότερη Τιμή</p>
+            <p id="enex-max-price" class="text-xl font-extrabold text-emerald-400 mt-1">-- €/kWh</p>
+            <p id="enex-max-time" class="text-xs text-slate-500 mt-0.5">Ώρα: --</p>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-            <p class="text-xs text-slate-400 font-medium">Αρνητικές / Μηδενικές Ώρες</p>
-            <p id="enex-neg-hours" class="text-2xl font-extrabold text-rose-400 mt-1">0.00 ώρες</p>
-            <p id="enex-zero-hours" class="text-xs text-slate-500 mt-1">Μηδενικές: 0.00 ώρες</p>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4">
+            <p class="text-xs text-slate-400">Αρνητικές / Μηδενικές Ώρες</p>
+            <p id="enex-neg-hours" class="text-xl font-extrabold text-rose-400 mt-1">0.00 ώρες</p>
+            <p id="enex-zero-hours" class="text-xs text-slate-500 mt-0.5">Μηδενικές: 0.00 ώρες</p>
           </div>
         </div>
 
         <div class="h-72 w-full">
           <canvas id="enexChartCanvas"></canvas>
-        </div>
-
-        <div id="enex-neg-list-box" class="hidden rounded-xl p-4 bg-rose-950/40 border border-rose-500/40 space-y-2">
-          <h4 class="text-xs font-bold text-rose-300">⚠️ Αναλυτικά Διαστήματα Αρνητικών / Μηδενικών Τιμών (06:00–20:59):</h4>
-          <div id="enex-neg-list" class="flex flex-wrap gap-2 text-xs"></div>
         </div>
       </div>
     </div>
@@ -858,6 +867,7 @@
     let solarEdgeChartInstance = null;
     let enexChartInstance = null;
     let enexDayMode = "today";
+    let enexUnitMode = "kwh";
     const enexCache = { today: null, tomorrow: null };
     let solisChartMode = "daily";
     let solarEdgeChartMode = "compare";
@@ -867,7 +877,6 @@
     let financeParkFilter = "all";
     const openMonths = new Set();
 
-    // --- ΑΚΡΙΒΗΣ ΧΑΡΤΟΓΡΑΦΗΣΗ ΤΩΝ 5 INVERTERS & 29 ΤΡΑΠΕΖΙΩΝ ΑΠΟ ΤΟ ΣΧΕΔΙΑΓΡΑΜΜΑ ---
     const INVERTER_ZONES = {
       "007": {
         suffix: "007",
@@ -978,7 +987,6 @@
       setTimeout(() => box.classList.add("hidden"), 3500);
     }
 
-    // --- AUTH STATE ---
     const isPreviewEnv = window.location.protocol === "blob:"
       || window.location.hostname.includes("googleusercontent")
       || window.location.hostname.includes("scf.usercontent")
@@ -993,10 +1001,9 @@
       document.getElementById("home-rooftop-mini-card").classList.remove("hidden");
       const wb = document.getElementById("welcome-user-badge");
       if (wb) { wb.textContent = "👋 Καλώς ήρθες, Σταύρο!"; wb.classList.remove("hidden"); }
-      document.getElementById("last-updated-text").textContent = "Preview Mode • Κάτοψη & Inverters";
+      document.getElementById("last-updated-text").textContent = "Preview Mode • Κάτοψη, Inverters & Τιμές";
       loginLogsList = [
         { email: "info@zillion.gr", timestamp: new Date(Date.now() - 1800000).toISOString(), device: "Κινητό (iPhone)" },
-        { email: "vavoulidis@example.gr", timestamp: new Date(Date.now() - 14400000).toISOString(), device: "Κινητό (Android)" },
         { email: "stavros84@gmail.com", timestamp: new Date().toISOString(), device: "Υπολογιστής (Mac)" }
       ];
       renderLoginLogsUI();
@@ -1014,68 +1021,15 @@
           { sn: "110212214280015", name: "ZILLION - KOUTSOKOSTAS STAVROS", online: true, pac_kw: 65.18, etoday_kwh: 383.2, emonth_kwh: 2230, temp_c: 36.1 }
         ],
         history: {
-          daily: [
-            { date: "2026-12-01", kwh: 1612 }, { date: "2026-12-02", kwh: 1930 },
-            { date: "2026-12-03", kwh: 1995 }, { date: "2026-12-04", kwh: 465 },
-            { date: "2026-12-05", kwh: 1630 }, { date: "2026-12-06", kwh: 1230 },
-            { date: "2026-12-07", kwh: 1834.7 }
-          ],
-          monthly: [
-            { month: "2026-01", kwh: 29500 }, { month: "2026-02", kwh: 38500 },
-            { month: "2026-03", kwh: 63200 }, { month: "2026-04", kwh: 54800 },
-            { month: "2026-05", kwh: 75100 }, { month: "2026-06", kwh: 72400 },
-            { month: "2026-07", kwh: 83200 }, { month: "2026-08", kwh: 79400 },
-            { month: "2026-09", kwh: 68100 }, { month: "2026-10", kwh: 40800 },
-            { month: "2026-11", kwh: 26840 }, { month: "2026-12", kwh: 10700 }
-          ],
-          yearly: [
-            { year: "2021", kwh: 33200 }, { year: "2022", kwh: 602100 },
-            { year: "2023", kwh: 594300 }, { year: "2024", kwh: 674200 },
-            { year: "2025", kwh: 642140 }, { year: "2026", kwh: 642540 }
-          ]
+          daily: [{ date: "2026-12-15", kwh: 1834.7 }],
+          monthly: [{ month: "2026-12", kwh: 10700 }],
+          yearly: [{ year: "2026", kwh: 642540 }]
         }
       };
       renderSolisDashboard(latestSolisData);
       renderSolisHistoryChart();
       renderInteractiveSiteMap();
-
-      latestSolarEdgeData = {
-        current_power_kw: 0.0,
-        today_kwh: 11.46,
-        month_kwh: 112.4,
-        year_kwh: 12480.0,
-        lifetime_mwh: 184.6,
-        history: {
-          daily: [
-            { date: "2026-12-09", kwh: 14.8 }, { date: "2026-12-10", kwh: 9.2 }, { date: "2026-12-11", kwh: 11.46 }
-          ],
-          monthly: [
-            { month: "2026-01", kwh: 540 }, { month: "2026-02", kwh: 720 }, { month: "2026-03", kwh: 1120 },
-            { month: "2026-04", kwh: 1290 }, { month: "2026-05", kwh: 1480 }, { month: "2026-06", kwh: 1560 },
-            { month: "2026-07", kwh: 1690 }, { month: "2026-08", kwh: 1580 }, { month: "2026-09", kwh: 1240 },
-            { month: "2026-10", kwh: 890 }, { month: "2026-11", kwh: 560 }, { month: "2026-12", kwh: 112.4 }
-          ],
-          yearly: [
-            { year: "2022", kwh: 13120 }, { year: "2023", kwh: 12890 }, { year: "2024", kwh: 13540 },
-            { year: "2025", kwh: 12980 }, { year: "2026", kwh: 12480 }
-          ],
-          monthly_by_year: {
-            "2024": { 1: 580, 2: 760, 3: 1180, 4: 1340, 5: 1520, 6: 1610, 7: 1740, 8: 1630, 9: 1290, 10: 930, 11: 610, 12: 490 },
-            "2025": { 1: 520, 2: 690, 3: 1090, 4: 1260, 5: 1450, 6: 1530, 7: 1660, 8: 1540, 9: 1210, 10: 870, 11: 540, 12: 460 },
-            "2026": { 1: 540, 2: 720, 3: 1120, 4: 1290, 5: 1480, 6: 1560, 7: 1690, 8: 1580, 9: 1240, 10: 890, 11: 560, 12: 112.4 }
-          }
-        }
-      };
-      renderSolarEdgeDashboard(latestSolarEdgeData);
-      renderSolarEdgeChart();
-
-      allSettlements = [
-        { id: "p1", month: "2026-11", period: "01/11-30/11/2026", type: "Optimus Μηνιαία", park: "KOUTSOKOSTAS STAVROS (Solis)", mwh: 26.700, avg_price: 132.80, commission: -12.40, total_paid: 3532.74 },
-        { id: "p2", month: "2026-11", period: "01/11-30/11/2026", type: "Optimus Μηνιαία", park: "VAVOULIDIS GEORGIOS (Fronius)", mwh: 25.920, avg_price: 132.80, commission: -12.05, total_paid: 3430.12 },
-        { id: "p3", month: "2026-10", period: "01/10-31/10/2026", type: "Optimus Μηνιαία", park: "KOUTSOKOSTAS STAVROS (Solis)", mwh: 40.800, avg_price: 108.50, commission: -18.90, total_paid: 4407.90 },
-        { id: "p4", month: "2026-10", period: "01/10-31/10/2026", type: "Optimus Μηνιαία", park: "VAVOULIDIS GEORGIOS (Fronius)", mwh: 39.650, avg_price: 108.50, commission: -18.40, total_paid: 4283.62 }
-      ];
-      renderFinanceView(allSettlements);
+      updateControlCenterNegZeroCard();
     }
 
     async function recordUserLogin(user) {
@@ -1085,10 +1039,8 @@
         const sessionKey = `logged_in_${email}`;
         if (sessionStorage.getItem(sessionKey)) return;
         sessionStorage.setItem(sessionKey, "1");
-
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
         const device = isMobile ? "Κινητό" : "Υπολογιστής";
-
         await addDoc(collection(db, "login_logs"), {
           email,
           timestamp: new Date().toISOString(),
@@ -1316,10 +1268,59 @@
             slots: mData.tomorrow.slots || []
           };
         }
+        updateControlCenterNegZeroCard();
         if (!document.getElementById("view-enex").classList.contains("hidden")) {
           loadEnexDamPrices();
         }
       });
+    }
+
+    function computeParkHoursStats(slots) {
+      if (!Array.isArray(slots) || slots.length === 0) return null;
+      const slotHours = (slots.length >= 2 && (slots[1].ts - slots[0].ts) === 900) ? 0.25 : 1.0;
+      const parkSlots = slots.filter(s => s.isPark);
+      const activeSet = parkSlots.length > 0 ? parkSlots : slots;
+      const avg = activeSet.reduce((a, b) => a + b.mcp, 0) / activeSet.length;
+      const minSlot = activeSet.reduce((m, s) => (s.mcp < m.mcp ? s : m), activeSet[0]);
+      const maxSlot = activeSet.reduce((m, s) => (s.mcp > m.mcp ? s : m), activeSet[0]);
+      const negSlots = activeSet.filter(s => s.mcp < 0);
+      const zeroSlots = activeSet.filter(s => s.mcp === 0);
+      const negH = negSlots.length * slotHours;
+      const zeroH = zeroSlots.length * slotHours;
+      return { avg, minSlot, maxSlot, negSlots, zeroSlots, negH, zeroH };
+    }
+
+    function updateControlCenterNegZeroCard() {
+      const mainEl = document.getElementById("kpi-nz-main");
+      const subEl = document.getElementById("kpi-nz-sub");
+      const tagEl = document.getElementById("kpi-nz-day-tag");
+      const cardEl = document.getElementById("kpi-neg-zero-card");
+      if (!mainEl || !subEl || !tagEl || !cardEl) return;
+
+      const hasTomorrow = enexCache.tomorrow && Array.isArray(enexCache.tomorrow.slots) && enexCache.tomorrow.slots.length > 0;
+      const targetPayload = hasTomorrow ? enexCache.tomorrow : enexCache.today;
+      const st = targetPayload ? computeParkHoursStats(targetPayload.slots) : null;
+
+      tagEl.textContent = hasTomorrow ? "Αύριο" : "Σήμερα";
+
+      if (!st) {
+        mainEl.textContent = "0.00 ώρες αρνητικές, 0.00 ώρες μηδενικές";
+        mainEl.className = "text-sm sm:text-base font-extrabold text-slate-300 mt-1.5 leading-snug";
+        subEl.textContent = "Αναμονή τιμών αγοράς • 06:00–20:59";
+        cardEl.className = "bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-5 transition cursor-pointer";
+        return;
+      }
+
+      mainEl.textContent = `${st.negH.toFixed(2)} ώρες αρνητικές, ${st.zeroH.toFixed(2)} ώρες μηδενικές`;
+      if (st.negH > 0 || st.zeroH > 0) {
+        mainEl.className = "text-sm sm:text-base font-extrabold text-rose-400 mt-1.5 leading-snug";
+        subEl.textContent = `🚨 Εντοπίστηκαν (${targetPayload.displayDate}) • Πατήστε`;
+        cardEl.className = "bg-rose-950/50 hover:bg-rose-950/70 border border-rose-500/50 rounded-2xl p-5 transition cursor-pointer";
+      } else {
+        mainEl.className = "text-sm sm:text-base font-extrabold text-emerald-400 mt-1.5 leading-snug";
+        subEl.textContent = `✅ Καμία (${targetPayload.displayDate}) • Ζώνη 06:00–20:59`;
+        cardEl.className = "bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-5 transition cursor-pointer";
+      }
     }
 
     function renderSolisDashboard(data) {
@@ -1465,7 +1466,6 @@
       }).join("");
     }
 
-    // --- INTERACTIVE SITE MAP RENDERING ---
     window.selectInverterZone = (suffix) => {
       if (suffix !== "substation" && !INVERTER_ZONES[suffix]) return;
       selectedInverterSuffix = suffix;
@@ -1766,7 +1766,6 @@
       `;
     }
 
-    // --- SOLIS HISTORY CHART ---
     window.setSolisChartMode = (mode) => {
       solisChartMode = mode;
       ["daily", "monthly", "yearly", "compare"].forEach(m => {
@@ -1871,7 +1870,6 @@
         totalKwh = values.reduce((a, b) => a + b, 0);
         unit = "kWh";
         barColor = "#10b981";
-        subtitle = "Ημερήσια παραγωγή τρέχοντος μήνα (kWh)";
       } else if (solisChartMode === "monthly") {
         const list = history.monthly || [];
         labels = list.map(m => {
@@ -1939,7 +1937,6 @@
       });
     }
 
-    // --- SOLAREDGE HOME ROOFTOP DASHBOARD & CHART ---
     function renderSolarEdgeDashboard(data) {
       if (!data) return;
       const upd = data.updated_at ? new Date(data.updated_at).toLocaleString("el-GR") : "Αναμονή συγχρονισμού";
@@ -2114,35 +2111,63 @@
     }
 
     // --- ENEXGROUP DAM LIVE & TOMORROW PRICES ---
+    window.setEnexUnitMode = (unit) => {
+      enexUnitMode = unit;
+      const btnKwh = document.getElementById("btn-enex-unit-kwh");
+      const btnMwh = document.getElementById("btn-enex-unit-mwh");
+      if (btnKwh && btnMwh) {
+        btnKwh.className = unit === "kwh"
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+        btnMwh.className = unit === "mwh"
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition cursor-pointer"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
+      }
+      loadEnexDamPrices();
+    };
+
+    function formatEnexPrice(mcpMwh) {
+      if (enexUnitMode === "kwh") {
+        return `${(mcpMwh / 1000).toFixed(4)} €/kWh`;
+      }
+      return `${mcpMwh.toFixed(2)} €/MWh`;
+    }
+
     window.setEnexDayMode = (mode) => {
       enexDayMode = mode;
-      const btnT = document.getElementById("btn-enex-today");
-      const btnM = document.getElementById("btn-enex-tomorrow");
-      if (btnT && btnM) {
-        btnT.className = mode === "today"
+      const bToday = document.getElementById("btn-enex-today");
+      const bTom = document.getElementById("btn-enex-tomorrow");
+      if (bToday && bTom) {
+        bToday.className = mode === "today"
           ? "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
           : "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
-        btnM.className = mode === "tomorrow"
+        bTom.className = mode === "tomorrow"
           ? "px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
           : "px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
       }
       loadEnexDamPrices();
     };
 
+    function getAthensDateString(offsetDays = 0) {
+      const targetMs = Date.now() + offsetDays * 86400000;
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Athens",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(new Date(targetMs));
+      return parts;
+    }
+
     async function loadEnexDamPrices() {
-      const nowGr = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Athens" }));
-      if (enexDayMode === "tomorrow") nowGr.setDate(nowGr.getDate() + 1);
-
-      const yyyy = nowGr.getFullYear();
-      const mm = String(nowGr.getMonth() + 1).padStart(2, "0");
-      const dd = String(nowGr.getDate()).padStart(2, "0");
-      const targetDate = `${yyyy}-${mm}-${dd}`;
-      const displayDate = `${dd}/${mm}/${yyyy}`;
-
-      const dateBadge = document.getElementById("enex-date-badge");
-      if (dateBadge) dateBadge.textContent = displayDate;
+      const offset = enexDayMode === "tomorrow" ? 1 : 0;
+      const targetDate = getAthensDateString(offset);
+      const [y, m, d] = targetDate.split("-");
+      const displayDate = `${d}/${m}/${y}`;
+      document.getElementById("enex-date-label").textContent = displayDate;
 
       if (enexCache[enexDayMode] && enexCache[enexDayMode].date === targetDate && enexCache[enexDayMode].slots.length > 0) {
+        updateControlCenterNegZeroCard();
         renderEnexView(enexCache[enexDayMode]);
         return;
       }
@@ -2151,32 +2176,56 @@
 
       try {
         let slots = [];
-        let sourceName = "EnEx Group / ENTSO-E";
+        let sourceLabel = "EnEx Group / ENTSO-E (GR)";
 
         try {
-          const proxyResp = await fetch(`https://henex-alert.pages.dev/api/prices?date=${targetDate}`);
-          if (proxyResp.ok) {
-            const pData = await proxyResp.json();
-            if (pData.ok && Array.isArray(pData.slots) && pData.slots.length > 0) {
-              sourceName = pData.source || "EnEx Group (Επίσημο Αρχείο)";
-              slots = pData.slots.map(s => ({
+          const apiResp = await fetch(`https://henex-alert.pages.dev/api/prices?date=${targetDate}`);
+          if (apiResp.ok) {
+            const apiJson = await apiResp.json();
+            if (apiJson.ok && Array.isArray(apiJson.slots) && apiJson.slots.length > 0) {
+              sourceLabel = apiJson.source || "EnEx Group (Επίσημο Αρχείο)";
+              slots = apiJson.slots.map(s => ({
                 ts: s.timestamp,
                 time: s.time,
                 hour: s.hour,
                 mcp: Number(s.mcp_mwh),
-                isPark: s.is_park_hours !== undefined ? Boolean(s.is_park_hours) : (s.hour >= 6 && s.hour <= 20)
+                isPark: Boolean(s.is_park_hours)
               }));
             }
           }
         } catch (_) {}
 
-        if (slots.length === 0 && enexCache[enexDayMode] && enexCache[enexDayMode].date === targetDate) {
-          renderEnexView(enexCache[enexDayMode]);
-          return;
+        if (slots.length === 0) {
+          const url = `https://api.energy-charts.info/price?bzn=GR&start=${targetDate}T00:00+02:00&end=${targetDate}T23:59+02:00`;
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const json = await resp.json();
+          const unixSec = json.unix_seconds || [];
+          const prices = json.price || [];
+          const fmtDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens", year: "numeric", month: "2-digit", day: "2-digit" });
+          const fmtTime = new Intl.DateTimeFormat("el-GR", { timeZone: "Europe/Athens", hour: "2-digit", minute: "2-digit", hour12: false });
+
+          for (let i = 0; i < unixSec.length; i++) {
+            if (prices[i] === null || prices[i] === undefined) continue;
+            const dt = new Date(unixSec[i] * 1000);
+            if (fmtDate.format(dt) === targetDate) {
+              const tStr = fmtTime.format(dt);
+              const hNum = parseInt(tStr.split(":")[0], 10);
+              slots.push({
+                ts: unixSec[i],
+                time: tStr,
+                hour: hNum,
+                mcp: Number(prices[i]),
+                isPark: hNum >= 6 && hNum <= 20
+              });
+            }
+          }
+          sourceLabel = "ENTSO-E / Energy-Charts (GR Live)";
         }
 
-        const payload = { date: targetDate, displayDate, source: sourceName, slots };
+        const payload = { date: targetDate, displayDate, source: sourceLabel, slots };
         if (slots.length > 0) enexCache[enexDayMode] = payload;
+        updateControlCenterNegZeroCard();
         renderEnexView(payload);
       } catch (err) {
         renderEnexView({ date: targetDate, displayDate, source: "Pending", slots: [] });
@@ -2198,33 +2247,24 @@
         alertText.textContent = enexDayMode === "tomorrow"
           ? "⏳ Οι αυριανές τιμές δεν έχουν δημοσιευτεί ακόμα από το EnExGroup (ανακοινώνονται καθημερινά μετά τις 14:30)."
           : "Δεν βρέθηκαν διαθέσιμα δεδομένα τιμών για την επιλεγμένη ημέρα.";
-        document.getElementById("enex-avg-price").textContent = "-- €/MWh";
-        document.getElementById("enex-min-price").textContent = "-- €/MWh";
-        document.getElementById("enex-max-price").textContent = "-- €/MWh";
+        document.getElementById("enex-avg-price").textContent = enexUnitMode === "kwh" ? "-- €/kWh" : "-- €/MWh";
+        document.getElementById("enex-avg-kwh").textContent = enexUnitMode === "kwh" ? "-- €/MWh" : "-- €/kWh";
+        document.getElementById("enex-min-price").textContent = enexUnitMode === "kwh" ? "-- €/kWh" : "-- €/MWh";
+        document.getElementById("enex-max-price").textContent = enexUnitMode === "kwh" ? "-- €/kWh" : "-- €/MWh";
         document.getElementById("enex-neg-hours").textContent = "--";
         negBox.classList.add("hidden");
         if (enexChartInstance) enexChartInstance.destroy();
         return;
       }
 
-      const slotHours = (slots.length >= 2 && (slots[1].ts - slots[0].ts) === 900) ? 0.25 : 1.0;
-      const parkSlots = slots.filter(s => s.isPark);
-      const activeSet = parkSlots.length > 0 ? parkSlots : slots;
+      const st = computeParkHoursStats(slots);
+      const { avg, minSlot, maxSlot, negSlots, zeroSlots, negH, zeroH } = st;
 
-      const avg = activeSet.reduce((a, b) => a + b.mcp, 0) / activeSet.length;
-      const minSlot = activeSet.reduce((m, s) => (s.mcp < m.mcp ? s : m), activeSet[0]);
-      const maxSlot = activeSet.reduce((m, s) => (s.mcp > m.mcp ? s : m), activeSet[0]);
-
-      const negSlots = activeSet.filter(s => s.mcp < 0);
-      const zeroSlots = activeSet.filter(s => s.mcp === 0);
-      const negH = negSlots.length * slotHours;
-      const zeroH = zeroSlots.length * slotHours;
-
-      document.getElementById("enex-avg-price").textContent = `${avg.toFixed(2)} €/MWh`;
-      document.getElementById("enex-avg-kwh").textContent = `${(avg / 1000).toFixed(4)} €/kWh`;
-      document.getElementById("enex-min-price").textContent = `${minSlot.mcp.toFixed(2)} €/MWh`;
+      document.getElementById("enex-avg-price").textContent = formatEnexPrice(avg);
+      document.getElementById("enex-avg-kwh").textContent = enexUnitMode === "kwh" ? `${avg.toFixed(2)} €/MWh` : `${(avg / 1000).toFixed(4)} €/kWh`;
+      document.getElementById("enex-min-price").textContent = formatEnexPrice(minSlot.mcp);
       document.getElementById("enex-min-time").textContent = `Ώρα: ${minSlot.time}`;
-      document.getElementById("enex-max-price").textContent = `${maxSlot.mcp.toFixed(2)} €/MWh`;
+      document.getElementById("enex-max-price").textContent = formatEnexPrice(maxSlot.mcp);
       document.getElementById("enex-max-time").textContent = `Ώρα: ${maxSlot.time}`;
       document.getElementById("enex-neg-hours").textContent = `${negH.toFixed(2)} ώρες`;
       document.getElementById("enex-zero-hours").textContent = `Μηδενικές: ${zeroH.toFixed(2)} ώρες`;
@@ -2235,13 +2275,16 @@
         negBox.classList.remove("hidden");
         negList.innerHTML = [...negSlots, ...zeroSlots]
           .sort((a, b) => a.ts - b.ts)
-          .map(s => `<span class="px-2.5 py-1 rounded-lg bg-red-500/20 border border-red-500/40 text-red-200 font-bold">${s.time} → ${s.mcp.toFixed(2)} €/MWh</span>`)
+          .map(s => `<span class="px-2.5 py-1 rounded-lg bg-red-500/20 border border-red-500/40 text-red-200 font-bold">${s.time} → ${formatEnexPrice(s.mcp)}</span>`)
           .join("");
       } else {
         banner.className = "rounded-2xl p-4 bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between gap-3";
         alertText.textContent = "✅ Καμία αρνητική και καμία μηδενική τιμή στη ζώνη λειτουργίας των πάρκων (06:00–20:59).";
         negBox.classList.add("hidden");
       }
+
+      const unitSuffix = enexUnitMode === "kwh" ? "€/kWh" : "€/MWh";
+      const chartValues = slots.map(s => enexUnitMode === "kwh" ? Number((s.mcp / 1000).toFixed(4)) : s.mcp);
 
       const canvas = document.getElementById("enexChartCanvas");
       if (enexChartInstance) enexChartInstance.destroy();
@@ -2250,8 +2293,8 @@
         data: {
           labels: slots.map(s => s.time),
           datasets: [{
-            label: "Τιμή MCP (€/MWh)",
-            data: slots.map(s => s.mcp),
+            label: `Τιμή (${unitSuffix})`,
+            data: chartValues,
             backgroundColor: slots.map(s => {
               if (s.mcp <= 0) return "#ef4444";
               if (s.mcp < 25) return "#f59e0b";
@@ -2267,13 +2310,23 @@
             legend: { display: false },
             tooltip: {
               callbacks: {
-                label: (ctx) => `${ctx.parsed.y.toFixed(2)} €/MWh (${(ctx.parsed.y / 1000).toFixed(4)} €/kWh)`
+                label: (ctx) => {
+                  const raw = slots[ctx.dataIndex]?.mcp ?? 0;
+                  return `${formatEnexPrice(raw)} (${enexUnitMode === "kwh" ? raw.toFixed(2) + " €/MWh" : (raw / 1000).toFixed(4) + " €/kWh"})`;
+                }
               }
             }
           },
           scales: {
             x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 10 }, maxRotation: 45 } },
-            y: { grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} €` } }
+            y: {
+              grid: { color: "rgba(148, 163, 184, 0.1)" },
+              ticks: {
+                color: "#94a3b8",
+                font: { size: 11 },
+                callback: (v) => `${v} ${unitSuffix}`
+              }
+            }
           }
         }
       });
@@ -2565,34 +2618,6 @@
       };
     }
 
-    window.saveParsedSettlementsBulk = async () => {
-      if (!pendingParsedRecords || pendingParsedRecords.length === 0) return;
-      const btn = document.getElementById("save-parsed-btn");
-      btn.disabled = true;
-      btn.textContent = "Αποθήκευση στη βάση...";
-
-      try {
-        let savedCount = 0;
-        for (const rec of pendingParsedRecords) {
-          const { doc_id, ...payload } = rec;
-          if (doc_id) {
-            await setDoc(doc(db, "settlements", doc_id), payload, { merge: true });
-          } else {
-            await addDoc(collection(db, "settlements"), payload);
-          }
-          savedCount++;
-        }
-        document.getElementById("pdf-preview-box").classList.add("hidden");
-        pendingParsedRecords = [];
-        showToast(`✅ Αποθηκεύτηκαν επιτυχώς ${savedCount} παραστατικά!`);
-      } catch (e) {
-        showToast("Σφάλμα αποθήκευσης: " + e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Αποθήκευση Όλων στη Βάση";
-      }
-    };
-
     window.deleteSettlement = async (id) => {
       try {
         await deleteDoc(doc(db, "settlements", id));
@@ -2856,7 +2881,6 @@
       });
     }
 
-    // --- SEND TECHNICAL REPORT TO INSTALLER (info@zillion.gr) ---
     window.sendReportToInstaller = (isUrgent = false) => {
       const s = latestSolisData || {};
       const inverters = s.inverters || [];
