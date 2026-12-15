@@ -237,10 +237,10 @@
         class="bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-5 transition cursor-pointer">
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs text-slate-400 font-medium">Αρνητικές / Μηδενικές</p>
-          <span id="kpi-nz-day-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">Αύριο</span>
+          <span id="kpi-nz-day-tag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">Σήμερα</span>
         </div>
         <p id="kpi-nz-main" class="text-sm sm:text-base font-extrabold text-emerald-400 mt-1.5 leading-snug">0.00 ώρες αρνητικές, 0.00 ώρες μηδενικές</p>
-        <p id="kpi-nz-sub" class="text-xs text-slate-500 mt-1">Ζώνη 06:00–20:59 • Πατήστε για γράφημα</p>
+        <p id="kpi-nz-sub" class="text-xs text-slate-500 mt-1">Σήμερα • Ζώνη 06:00–20:59</p>
       </div>
     </section>
 
@@ -1211,7 +1211,7 @@
       }
 
       if (tab === "enex") {
-        loadEnexDamPrices();
+        setEnexDayMode("today");
       }
     };
 
@@ -1297,16 +1297,15 @@
       const cardEl = document.getElementById("kpi-neg-zero-card");
       if (!mainEl || !subEl || !tagEl || !cardEl) return;
 
-      const hasTomorrow = enexCache.tomorrow && Array.isArray(enexCache.tomorrow.slots) && enexCache.tomorrow.slots.length > 0;
-      const targetPayload = hasTomorrow ? enexCache.tomorrow : enexCache.today;
+      const targetPayload = enexCache.today;
       const st = targetPayload ? computeParkHoursStats(targetPayload.slots) : null;
 
-      tagEl.textContent = hasTomorrow ? "Αύριο" : "Σήμερα";
+      tagEl.textContent = "Σήμερα";
 
       if (!st) {
         mainEl.textContent = "0.00 ώρες αρνητικές, 0.00 ώρες μηδενικές";
         mainEl.className = "text-sm sm:text-base font-extrabold text-slate-300 mt-1.5 leading-snug";
-        subEl.textContent = "Αναμονή τιμών αγοράς • 06:00–20:59";
+        subEl.textContent = "Σήμερα • Ζώνη 06:00–20:59";
         cardEl.className = "bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-5 transition cursor-pointer";
         return;
       }
@@ -1314,11 +1313,11 @@
       mainEl.textContent = `${st.negH.toFixed(2)} ώρες αρνητικές, ${st.zeroH.toFixed(2)} ώρες μηδενικές`;
       if (st.negH > 0 || st.zeroH > 0) {
         mainEl.className = "text-sm sm:text-base font-extrabold text-rose-400 mt-1.5 leading-snug";
-        subEl.textContent = `🚨 Εντοπίστηκαν (${targetPayload.displayDate}) • Πατήστε`;
+        subEl.textContent = `🚨 Σήμερα (${targetPayload.displayDate}) • Πατήστε για τιμές`;
         cardEl.className = "bg-rose-950/50 hover:bg-rose-950/70 border border-rose-500/50 rounded-2xl p-5 transition cursor-pointer";
       } else {
         mainEl.className = "text-sm sm:text-base font-extrabold text-emerald-400 mt-1.5 leading-snug";
-        subEl.textContent = `✅ Καμία (${targetPayload.displayDate}) • Ζώνη 06:00–20:59`;
+        subEl.textContent = `✅ Σήμερα (${targetPayload.displayDate}) • Ζώνη 06:00–20:59`;
         cardEl.className = "bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-5 transition cursor-pointer";
       }
     }
