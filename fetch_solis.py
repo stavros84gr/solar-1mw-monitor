@@ -11,7 +11,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 
 # ============================================================================
-# KOUVA ENERGY — SOLIS CLOUD & TELEGRAM ALERTS WORKER (GITHUB ACTIONS)
+# KOUVA ENERGY — SOLIS CLOUD, SOLAREDGE, ENEX DAM & TELEGRAM WORKER
 # ============================================================================
 
 SOLIS_API_URL    = "https://www.soliscloud.com:13333"
@@ -114,7 +114,6 @@ def fetch_solis_data():
     month_str = now_athens.strftime("%Y-%m")
     year_str = now_athens.strftime("%Y")
 
-    # 1. Λίστα Inverters Πάρκου (κρατάμε αποκλειστικά τα 5 SN του πάρκου KOUTSOKOSTAS)
     inv_res = solis_post("/v1/api/inverterList", {"pageNo": 1, "pageSize": 50})
     data_obj = inv_res.get("data") or {}
     records = (data_obj.get("page") or {}).get("records") or []
@@ -139,7 +138,6 @@ def fetch_solis_data():
         if is_online:
             online_count += 1
 
-        # Αν ο inverter είναι Offline (π.χ. διακοπή internet), μηδενίζουμε την παγωμένη ισχύ
         pac_kw = round(float(r.get("pac", 0) or 0), 2) if is_online else 0.0
         etoday_kwh = round(float(r.get("etoday", 0) or 0), 1)
         emonth_kwh = round(float(r.get("emonth", 0) or 0), 1)
@@ -160,10 +158,8 @@ def fetch_solis_data():
             "temp_c": temp_c,
         })
 
-    # Ταξινόμηση στη σειρά Solis-1 .. Solis-5
     inverters.sort(key=lambda x: x["name"])
 
-    # 2. Ιστορικό Παραγωγής (Ημέρα / Μήνας / Έτος) με το πραγματικό stationId
     daily_list, monthly_list, yearly_list = [], [], []
     target_station = real_station_id or PLANT_ID
     try:
@@ -173,7 +169,6 @@ def fetch_solis_data():
     except Exception as e:
         print("Σφάλμα stationMonth:", e)
 
-    # Αν η Solis επέστρεψε 0 στα inverter emonth, υπολογίζουμε το σύνολο του μήνα από το stationMonth
     if total_emonth_kwh <= 0 and daily_list:
         total_emonth_kwh = sum(d["kwh"] for d in daily_list)
 
@@ -214,7 +209,6 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
     is_daylight = 8 <= hour <= 17
     is_evening_summary_window = (hour == 20 and now_athens.minute >= 15) or (hour == 21 and now_athens.minute < 15)
 
-    # Δεν καταναλώνουμε Firestore reads εκτός ωρών ελέγχου βλαβών & βραδινής σύνοψης
     if not is_daylight and not is_evening_summary_window:
         return
 
@@ -222,9 +216,7 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
     meta_snap = meta_ref.get()
     meta = meta_snap.to_dict() if meta_snap.exists else {}
 
-    # ------------------------------------------------------------------------
-    # 1. ΑΜΕΣΟ ALERT ΒΛΑΒΗΣ / ΔΙΑΚΟΠΗΣ INTERNET / ΠΤΩΣΗΣ ΑΠΟΔΟΣΗΣ (max 1 ανά 2 ώρες)
-    # ------------------------------------------------------------------------
+    # 1. ΑΜΕΣΟ ALERT ΒΛΑΒΗΣ / ΔΙΑΚΟΠΗΣ INTERNET / ΠΤΩΣΗΣ ΑΠΟΔΟΣΗΣ
     if is_daylight and solis_data["total_inverters"] > 0:
         online = solis_data["online_inverters"]
         total_inv = solis_data["total_inverters"]
@@ -256,7 +248,6 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
             fault_sig = f"{online}/{total_inv}|{'|'.join(fault_reasons)}"
             last_fault_ts = float(meta.get("last_fault_alert_ts", 0))
             last_fault_sig = str(meta.get("last_fault_sig", ""))
-            # Στέλνουμε αμέσως αν είναι νέα βλάβη ή αν πέρασαν 2 ώρες
             if fault_sig != last_fault_sig or (time.time() - last_fault_ts) >= 7200:
                 msg = (
                     "🚨 <b>KouVa Energy — Ειδοποίηση Βλάβης / Διακοπής</b>\n"
@@ -270,69 +261,121 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
                         "last_fault_sig": fault_sig,
                     }, merge=True)
         elif meta.get("last_fault_sig"):
-            # Επαναφορά συστήματος: καθαρίζουμε τη βλάβη και ενημερώνουμε
-            if send_telegram(
-                "✅ <b>KouVa Energy — Επαναφορά Σύνδεσης</b>\n"
+            recovery_msg = (
+                "✅ <b>KouVa Energy — Επαναφορά Σύνδεσης Πάρκου</b>\n"
                 "🏭 Πάρκο: <b>Κουτσοκώστας Σταύρος (Solis)</b>\n"
-                f"🕒 Ώρα: {now_athens.strftime('%H:%M')} • Όλα τα inverters (5/5) είναι ξανά <b>Online</b>!"
-            ):
+                f"🕒 Ώρα: {now_athens.strftime('%H:%M')}\n"
+                f"🟢 Όλα τα Inverters επέστρεψαν <b>Online ({online}/{total_inv})</b>."
+            )
+            if send_telegram(recovery_msg):
                 meta_ref.set({"last_fault_sig": "", "last_fault_alert_ts": 0}, merge=True)
 
-    # ------------------------------------------------------------------------
-    # 2. ΒΡΑΔΙΝΗ ΣΥΝΟΨΗ ΗΜΕΡΑΣ (Μετά τις 20:15 ώρα Ελλάδας, 1 φορά την ημέρα)
-    # ------------------------------------------------------------------------
-    if hour >= 20 and meta.get("last_daily_summary_date") != today_str:
-        kouts_today_kwh = solis_data["total_etoday_kwh"]
-        kouts_today_eur = kouts_today_kwh * 0.07
-        kouts_month_mwh = solis_data["total_emonth_kwh"] / 1000.0
-
-        # Έλεγχος αν υπάρχουν live δεδομένα και για τον Βαβουλίδη (Φάση 2)
-        vav_snap = db.collection("parks").document("fronius_500kw").get()
-        vav_data = vav_snap.to_dict() if vav_snap.exists else None
-
-        if vav_data and vav_data.get("total_etoday_kwh") is not None:
-            vav_today_kwh = float(vav_data.get("total_etoday_kwh", 0))
-            vav_today_eur = vav_today_kwh * 0.07
-            vav_month_mwh = float(vav_data.get("total_emonth_kwh", 0)) / 1000.0
-            vav_line = (
-                f"🔷 <b>Βαβουλίδης Γεώργιος (Fronius):</b>\n"
-                f"   • Σήμερα: <b>{vav_today_kwh:,.1f} kWh</b> (~{vav_today_eur:,.2f} €)\n"
-                f"   • Μήνας: {vav_month_mwh:,.2f} MWh\n"
-            )
-        else:
-            vav_today_kwh = 0.0
-            vav_today_eur = 0.0
-            vav_line = (
-                "🔷 <b>Βαβουλίδης Γεώργιος (Fronius):</b>\n"
-                "   • <i>Αναμονή σύνδεσης Ethernet (Φάση 2)</i>\n"
-            )
-
-        total_kwh = kouts_today_kwh + vav_today_kwh
-        total_eur = kouts_today_eur + vav_today_eur
+    # 2. ΒΡΑΔΙΝΗ ΗΜΕΡΗΣΙΑ ΣΥΝΟΨΗ ΠΑΡΑΓΩΓΗΣ (20:15 - 21:15)
+    if is_evening_summary_window and meta.get("last_summary_date") != today_str:
+        solis_kwh = solis_data["total_etoday_kwh"]
+        solis_eur = solis_kwh * 0.07
+        month_mwh = solis_data["total_emonth_kwh"] / 1000.0
+        online = solis_data["online_inverters"]
+        total_inv = solis_data["total_inverters"]
 
         summary_msg = (
-            f"☀️ <b>KouVa Energy — Ημερήσια Σύνοψη ({now_athens.strftime('%d/%m/%Y')})</b>\n\n"
+            f"📊 <b>KouVa Energy — Ημερήσια Σύνοψη ({now_athens.strftime('%d/%m/%Y')})</b>\n\n"
             f"⚡ <b>ΣΥΝΟΛΟ ΧΑΡΤΟΦΥΛΑΚΙΟΥ (1 MW):</b>\n"
-            f"   • Παραγωγή Ημέρας: <b>{total_kwh:,.1f} kWh</b>\n"
-            f"   • Εκτιμώμενα Έσοδα: <b>{total_eur:,.2f} €</b>\n\n"
+            f"   • Παραγωγή Ημέρας: <b>{solis_kwh:.1f} kWh</b>\n"
+            f"   • Εκτιμώμενα Έσοδα: <b>{solis_eur:.2f} €</b>\n\n"
             f"☀️ <b>Κουτσοκώστας Σταύρος (Solis):</b>\n"
-            f"   • Σήμερα: <b>{kouts_today_kwh:,.1f} kWh</b> (~{kouts_today_eur:,.2f} €)\n"
-            f"   • Μήνας: {kouts_month_mwh:,.2f} MWh • Inverters: {solis_data['online_inverters']}/{solis_data['total_inverters']} OK\n\n"
-            f"{vav_line}"
+            f"   • Σήμερα: <b>{solis_kwh:.1f} kWh</b> (~{solis_eur:.2f} €)\n"
+            f"   • Μήνας: {month_mwh:.2f} MWh • Inverters: {online}/{total_inv} OK\n\n"
+            f"🔷 <b>Βαβουλίδης Γεώργιος (Fronius):</b>\n"
+            f"   • <i>Αναμονή σύνδεσης Ethernet (Φάση 2)</i>"
         )
-
         if send_telegram(summary_msg):
-            meta_ref.set({"last_daily_summary_date": today_str}, merge=True)
+            meta_ref.set({"last_summary_date": today_str}, merge=True)
 
 
-def check_and_notify_enex_tomorrow(db):
-    """Ελέγχει μετά τις 14:15 ώρα Ελλάδας αν δημοσιεύτηκαν οι αυριανές τιμές GR DAM και στέλνει σύνοψη στο Telegram."""
+def fetch_gr_dam_for_date(date_str: str) -> dict:
+    """Τραβάει τις τιμές GR DAM (πρώτα από henex-alert API, μετά EnEx/Energy-Charts) για YYYY-MM-DD."""
+    try:
+        r = requests.get(f"https://henex-alert.pages.dev/api/prices?date={date_str}", timeout=20)
+        if r.status_code == 200:
+            data = r.json()
+            if data.get("ok") and data.get("slots"):
+                return {
+                    "date": date_str,
+                    "source": data.get("source", "EnEx Group (Επίσημο Αρχείο)"),
+                    "slot_hours": float(data.get("slot_hours", 0.25)),
+                    "slots": [
+                        {
+                            "ts": int(s["timestamp"]),
+                            "time": str(s["time"]),
+                            "hour": int(s["hour"]),
+                            "mcp": float(s["mcp_mwh"]),
+                            "isPark": bool(s.get("is_park_hours", 6 <= int(s["hour"]) <= 20)),
+                        }
+                        for s in data["slots"]
+                    ],
+                }
+    except Exception as e:
+        print(f"henex-alert API error ({date_str}): {e}")
+
+    try:
+        r = requests.get(
+            "https://api.energy-charts.info/price",
+            params={"bzn": "GR", "start": f"{date_str}T00:00+02:00", "end": f"{date_str}T23:59+02:00"},
+            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+            timeout=20,
+        )
+        if r.status_code == 200:
+            data = r.json()
+            unix_seconds = data.get("unix_seconds") or []
+            prices = data.get("price") or []
+            slots = []
+            for ts, p in zip(unix_seconds, prices):
+                if p is None:
+                    continue
+                dt_gr = datetime.fromtimestamp(ts, tz=ATHENS_TZ)
+                if dt_gr.strftime("%Y-%m-%d") == date_str:
+                    slots.append({
+                        "ts": int(ts),
+                        "time": dt_gr.strftime("%H:%M"),
+                        "hour": dt_gr.hour,
+                        "mcp": round(float(p), 2),
+                        "isPark": 6 <= dt_gr.hour <= 20,
+                    })
+            if slots:
+                slot_h = 0.25 if (len(slots) >= 2 and (slots[1]["ts"] - slots[0]["ts"]) == 900) else 1.0
+                return {
+                    "date": date_str,
+                    "source": "ENTSO-E / Energy-Charts (GR)",
+                    "slot_hours": slot_h,
+                    "slots": slots,
+                }
+    except Exception as e:
+        print(f"Energy-Charts fallback error ({date_str}): {e}")
+
+    return {"date": date_str, "source": "Pending", "slot_hours": 0.25, "slots": []}
+
+
+def sync_and_notify_enex_prices(db):
+    """Αποθηκεύει τις τιμές Σήμερα & Αύριο στο Firestore (για το Dashboard) και στέλνει Telegram alert μετά τις 14:15."""
     now_athens = datetime.now(ATHENS_TZ)
+    today_str = now_athens.strftime("%Y-%m-%d")
+    tomorrow_date = datetime.fromtimestamp(now_athens.timestamp() + 86400, tz=ATHENS_TZ).date()
+    tomorrow_str = tomorrow_date.strftime("%Y-%m-%d")
+
+    today_payload = fetch_gr_dam_for_date(today_str)
+    tomorrow_payload = fetch_gr_dam_for_date(tomorrow_str)
+
+    db.collection("market_prices").document("gr_dam").set({
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "today": today_payload,
+        "tomorrow": tomorrow_payload,
+    }, merge=True)
+
     if now_athens.hour < 14 or (now_athens.hour == 14 and now_athens.minute < 15):
         return
-
-    tomorrow_date = (now_athens + timedelta(days=1)).date() if "timedelta" in globals() else datetime.fromtimestamp(now_athens.timestamp() + 86400, tz=ATHENS_TZ).date()
-    tomorrow_str = tomorrow_date.strftime("%Y-%m-%d")
+    if not tomorrow_payload["slots"]:
+        return
 
     meta_ref = db.collection("system_meta").document("telegram_alerts")
     snap = meta_ref.get()
@@ -340,74 +383,219 @@ def check_and_notify_enex_tomorrow(db):
     if meta.get("last_enex_alert_date") == tomorrow_str:
         return
 
-    try:
-        resp = requests.get(
-            "https://api.energy-charts.info/price",
-            params={"bzn": "GR", "start": f"{tomorrow_str}T00:00+02:00", "end": f"{tomorrow_str}T23:59+02:00"},
-            headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
-            timeout=20,
+    park_slots = [s for s in tomorrow_payload["slots"] if s["isPark"]]
+    if not park_slots:
+        return
+
+    slot_hours = tomorrow_payload["slot_hours"]
+    neg_slots = [s for s in park_slots if s["mcp"] < 0]
+    zero_slots = [s for s in park_slots if s["mcp"] == 0]
+    neg_h = len(neg_slots) * slot_hours
+    zero_h = len(zero_slots) * slot_hours
+
+    min_s = min(park_slots, key=lambda x: x["mcp"])
+    max_s = max(park_slots, key=lambda x: x["mcp"])
+    avg_p = sum(s["mcp"] for s in park_slots) / len(park_slots)
+
+    if neg_h > 0 or zero_h > 0:
+        header = f"🚨 <b>ΠΡΟΣΟΧΗ: {neg_h:.2f} ώρες αρνητικές & {zero_h:.2f} ώρες μηδενικές!</b>"
+        alert_lines = "\n".join(
+            f"   • {s['time']} → <b>{s['mcp'] / 1000.0:.4f} €/kWh</b> ({s['mcp']:.2f} €/MWh)"
+            for s in sorted(neg_slots + zero_slots, key=lambda x: x["ts"])[:16]
         )
-        if resp.status_code != 200:
-            return
-        data = resp.json()
-        unix_seconds = data.get("unix_seconds") or []
-        prices = data.get("price") or []
+        details = f"\n\n⚠️ <b>Διαστήματα Μηδενικών/Αρνητικών:</b>\n{alert_lines}"
+    else:
+        header = "✅ <b>Καμία αρνητική και καμία μηδενική τιμή αύριο.</b>"
+        details = ""
 
-        park_slots = []
-        for ts, p in zip(unix_seconds, prices):
-            if p is None:
-                continue
-            dt_gr = datetime.fromtimestamp(ts, tz=ATHENS_TZ)
-            if dt_gr.date() == tomorrow_date and 6 <= dt_gr.hour <= 20:
-                park_slots.append((dt_gr, float(p)))
-
-        if not park_slots:
-            return
-
-        park_slots.sort(key=lambda x: x[0])
-        slot_hours = 0.25 if (len(park_slots) >= 2 and (park_slots[1][0] - park_slots[0][0]).total_seconds() == 900) else 1.0
-
-        neg_slots = [(t, p) for t, p in park_slots if p < 0]
-        zero_slots = [(t, p) for t, p in park_slots if p == 0]
-        neg_h = len(neg_slots) * slot_hours
-        zero_h = len(zero_slots) * slot_hours
-
-        min_t, min_p = min(park_slots, key=lambda x: x[1])
-        max_t, max_p = max(park_slots, key=lambda x: x[1])
-        avg_p = sum(p for _, p in park_slots) / len(park_slots)
-
-        if neg_h > 0 or zero_h > 0:
-            header = f"🚨 <b>ΠΡΟΣΟΧΗ: {neg_h:.2f} ώρες αρνητικές & {zero_h:.2f} ώρες μηδενικές!</b>"
-            alert_lines = "\n".join(
-                f"   • {t.strftime('%H:%M')} → <b>{p / 1000.0:.4f} €/kWh</b> ({p:.2f} €/MWh)"
-                for t, p in sorted(neg_slots + zero_slots, key=lambda x: x[0])[:16]
-            )
-            details = f"\n\n⚠️ <b>Διαστήματα Μηδενικών/Αρνητικών:</b>\n{alert_lines}"
-        else:
-            header = "✅ <b>Καμία αρνητική και καμία μηδενική τιμή αύριο.</b>"
-            details = ""
-
-        msg = (
-            f"⚡ <b>EnExGroup DAM — Αυριανές Τιμές ({tomorrow_date.strftime('%d/%m/%Y')})</b>\n"
-            f"🕒 Ζώνη Πάρκου: 06:00 – 20:59 (Ώρα Ελλάδας)\n\n"
-            f"{header}{details}\n\n"
-            f"📊 <b>Στατιστικά Ημέρας:</b>\n"
-            f"   • Μέση τιμή: <b>{avg_p / 1000.0:.4f} €/kWh</b> ({avg_p:.2f} €/MWh)\n"
-            f"   • Ελάχιστη: <b>{min_p / 1000.0:.4f} €/kWh</b> (στις {min_t.strftime('%H:%M')})\n"
-            f"   • Μέγιστη: <b>{max_p / 1000.0:.4f} €/kWh</b> (στις {max_t.strftime('%H:%M')})"
-        )
-        if send_telegram(msg):
-            meta_ref.set({"last_enex_alert_date": tomorrow_str}, merge=True)
-    except Exception as e:
-        print(f"Σφάλμα EnExGroup DAM check: {e}")
+    msg = (
+        f"⚡ <b>EnExGroup DAM — Αυριανές Τιμές ({tomorrow_date.strftime('%d/%m/%Y')})</b>\n"
+        f"🕒 Ζώνη Πάρκου: 06:00 – 20:59 • Πηγή: {tomorrow_payload['source']}\n\n"
+        f"{header}{details}\n\n"
+        f"📊 <b>Στατιστικά Ημέρας:</b>\n"
+        f"   • Μέση τιμή: <b>{avg_p / 1000.0:.4f} €/kWh</b> ({avg_p:.2f} €/MWh)\n"
+        f"   • Ελάχιστη: <b>{min_s['mcp'] / 1000.0:.4f} €/kWh</b> (στις {min_s['time']})\n"
+        f"   • Μέγιστη: <b>{max_s['mcp'] / 1000.0:.4f} €/kWh</b> (στις {max_s['time']})"
+    )
+    if send_telegram(msg):
+        meta_ref.set({"last_enex_alert_date": tomorrow_str}, merge=True)
 
 
 def get_solaredge_access_token(db) -> str:
-# ... existing code ... -->
+    token_ref = db.collection("system_meta").document("solaredge_oauth")
+    snap = token_ref.get()
+    saved = snap.to_dict() if snap.exists else {}
+
+    now_ts = time.time()
+    if saved.get("access_token") and now_ts < float(saved.get("expires_at", 0)) - 120:
+        return saved["access_token"]
+
+    if saved.get("refresh_token"):
+        resp = requests.post(
+            SOLAREDGE_TOKEN_URL,
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": saved["refresh_token"],
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
+            },
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            tok = resp.json()
+            token_ref.set({
+                "access_token": tok["access_token"],
+                "refresh_token": tok.get("refresh_token", saved["refresh_token"]),
+                "expires_at": now_ts + int(tok.get("expires_in", 3600)),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }, merge=True)
+            return tok["access_token"]
+
+    auth_code = os.environ.get("SOLAREDGE_AUTH_CODE", SOLAREDGE_INITIAL_CODE).strip()
+    if auth_code:
+        resp = requests.post(
+            SOLAREDGE_TOKEN_URL,
+            data={
+                "grant_type": "authorization_code",
+                "code": auth_code,
+                "redirect_uri": SOLAREDGE_REDIRECT_URI,
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
+            },
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            tok = resp.json()
+            token_ref.set({
+                "access_token": tok["access_token"],
+                "refresh_token": tok.get("refresh_token", ""),
+                "expires_at": now_ts + int(tok.get("expires_in", 3600)),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }, merge=True)
+            return tok["access_token"]
+        else:
+            print(f"SolarEdge OAuth code error ({resp.status_code}): {resp.text[:200]}")
+
+    return ""
+
+
+def fetch_solaredge_home_data(db):
+    token = get_solaredge_access_token(db)
+    if not token:
+        print("SolarEdge: Δεν υπάρχει ενεργό token ακόμα.")
+        return None
+
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    now_athens = datetime.now(ATHENS_TZ)
+    today_str = now_athens.strftime("%Y-%m-%d")
+    month_start_str = now_athens.strftime("%Y-%m-01")
+    year_start_str = now_athens.strftime("%Y-01-01")
+
+    ov_resp = requests.get(f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/overview", headers=headers, timeout=20)
+    if ov_resp.status_code != 200:
+        print(f"SolarEdge overview error ({ov_resp.status_code}): {ov_resp.text[:200]}")
+        return None
+
+    ov = ov_resp.json().get("overview", ov_resp.json())
+    cur_power_w = float((ov.get("currentPower") or {}).get("power", 0) or 0)
+    today_wh = float((ov.get("lastDayData") or {}).get("energy", 0) or 0)
+    month_wh = float((ov.get("lastMonthData") or {}).get("energy", 0) or 0)
+    year_wh = float((ov.get("lastYearData") or {}).get("energy", 0) or 0)
+    life_wh = float((ov.get("lifeTimeData") or {}).get("energy", 0) or 0)
+
+    daily_list, monthly_list, yearly_list = [], [], []
+    monthly_by_year = {}
+
+    try:
+        d_resp = requests.get(
+            f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+            params={"startDate": month_start_str, "endDate": today_str, "timeUnit": "DAY"},
+            headers=headers,
+            timeout=20,
+        )
+        if d_resp.status_code == 200:
+            vals = (d_resp.json().get("energy") or {}).get("values") or []
+            for v in vals:
+                if v.get("value") is not None:
+                    daily_list.append({"date": str(v["date"])[:10], "kwh": round(float(v["value"]) / 1000.0, 2)})
+    except Exception as e:
+        print("SolarEdge daily error:", e)
+
+    try:
+        m_resp = requests.get(
+            f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+            params={"startDate": "2012-01-01", "endDate": today_str, "timeUnit": "MONTH"},
+            headers=headers,
+            timeout=25,
+        )
+        if m_resp.status_code == 200:
+            vals = (m_resp.json().get("energy") or {}).get("values") or []
+            cur_year = now_athens.strftime("%Y")
+            for v in vals:
+                if v.get("value") is None:
+                    continue
+                dt_s = str(v["date"])[:10]
+                yr = dt_s[:4]
+                mo = str(int(dt_s[5:7]))
+                kwh_val = round(float(v["value"]) / 1000.0, 1)
+                monthly_by_year.setdefault(yr, {})[mo] = kwh_val
+                if yr == cur_year:
+                    monthly_list.append({"month": dt_s[:7], "kwh": kwh_val})
+    except Exception as e:
+        print("SolarEdge monthly error:", e)
+
+    try:
+        y_resp = requests.get(
+            f"{SOLAREDGE_API_BASE}/sites/{SOLAREDGE_SITE_ID}/energy",
+            params={"startDate": "2012-01-01", "endDate": today_str, "timeUnit": "YEAR"},
+            headers=headers,
+            timeout=20,
+        )
+        if y_resp.status_code == 200:
+            vals = (y_resp.json().get("energy") or {}).get("values") or []
+            for v in vals:
+                if v.get("value") is not None:
+                    yearly_list.append({"year": str(v["date"])[:4], "kwh": round(float(v["value"]) / 1000.0, 1)})
+    except Exception as e:
+        print("SolarEdge yearly error:", e)
+
+    if today_wh <= 0 and daily_list and daily_list[-1]["date"] == today_str:
+        today_wh = daily_list[-1]["kwh"] * 1000.0
+    if month_wh <= 0 and daily_list:
+        month_wh = sum(d["kwh"] for d in daily_list) * 1000.0
+    if year_wh <= 0 and monthly_list:
+        year_wh = sum(m["kwh"] for m in monthly_list) * 1000.0
+
+    return {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "site_id": SOLAREDGE_SITE_ID,
+        "current_power_kw": round(cur_power_w / 1000.0, 2),
+        "today_kwh": round(today_wh / 1000.0, 2),
+        "month_kwh": round(month_wh / 1000.0, 1),
+        "year_kwh": round(year_wh / 1000.0, 1),
+        "lifetime_mwh": round(life_wh / 1_000_000.0, 2),
+        "history": {
+            "daily": daily_list,
+            "monthly": monthly_list,
+            "yearly": yearly_list,
+            "monthly_by_year": monthly_by_year,
+        },
+    }
+
+
+def main():
     db = init_firebase()
     solis_data = fetch_solis_data()
     db.collection("parks").document("solis_500kw").set(solis_data, merge=True)
     evaluate_and_notify_telegram(db, solis_data)
-    check_and_notify_enex_tomorrow(db)
+    sync_and_notify_enex_prices(db)
     print(f"OK Solis: {solis_data['total_pac_kw']} kW | {solis_data['total_etoday_kwh']} kWh")
-# ... existing code ... -->
+
+    se_data = fetch_solaredge_home_data(db)
+    if se_data:
+        db.collection("parks").document("solaredge_home").set(se_data, merge=True)
+        print(f"OK SolarEdge 18760: {se_data['current_power_kw']} kW | {se_data['today_kwh']} kWh")
+
+
+if __name__ == "__main__":
+    main()
