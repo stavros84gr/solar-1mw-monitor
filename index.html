@@ -531,7 +531,6 @@
 
       <!-- VISUAL PORTFOLIO SELECTOR CARDS (EXECUTIVE STYLE) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- CARD 1: ALL PORTFOLIO -->
         <button onclick="setFinanceParkFilter('all')" id="fin-card-all"
           class="text-left p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-500/10 transition-all cursor-pointer relative overflow-hidden group">
           <div class="flex items-center justify-between">
@@ -556,7 +555,6 @@
           </div>
         </button>
 
-        <!-- CARD 2: KOUTSOKOSTAS STAVROS -->
         <button onclick="setFinanceParkFilter('koutsokostas')" id="fin-card-koutsokostas"
           class="text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition-all cursor-pointer relative overflow-hidden">
           <div class="flex items-center justify-between">
@@ -575,7 +573,6 @@
           </p>
         </button>
 
-        <!-- CARD 3: VAVOULIDIS GEORGIOS -->
         <button onclick="setFinanceParkFilter('vavoulidis')" id="fin-card-vavoulidis"
           class="text-left p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/50 transition-all cursor-pointer relative overflow-hidden">
           <div class="flex items-center justify-between">
@@ -633,7 +630,6 @@
           </div>
         </div>
 
-        <!-- SMART BULK ZIP & PDF PARSER CARD -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div>
             <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -773,7 +769,7 @@
           <div>
             <div class="flex items-center gap-2.5">
               <h2 class="text-base font-bold text-white">⚡ Αγορά Επόμενης Ημέρας (EnExGroup / ENTSO-E GR)</h2>
-              <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">Live GR DAM</span>
+              <span id="enex-source-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-medium">Live GR DAM</span>
             </div>
             <p class="text-xs text-slate-400 mt-0.5">
               Ανάλυση τιμών εκκαθάρισης (MCP) στη ζώνη λειτουργίας πάρκων <strong>06:00 – 20:59</strong> • Οι αυριανές τιμές δημοσιεύονται καθημερινά μετά τις 14:30.
@@ -2142,49 +2138,73 @@
       document.getElementById("enex-alert-text").textContent = `Φόρτωση τιμών GR DAM για ${displayDate}...`;
 
       try {
-        const prevDate = new Date(nowGr.getTime() - 86400000).toISOString().split("T")[0];
-        const nextDate = new Date(nowGr.getTime() + 86400000).toISOString().split("T")[0];
-        const url = `https://api.energy-charts.info/price?bzn=GR&start=${prevDate}T00:00Z&end=${nextDate}T23:59Z`;
+        let slots = [];
+        let sourceName = "EnEx Group / ENTSO-E";
 
-        const resp = await fetch(url);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-
-        const unixSeconds = data.unix_seconds || [];
-        const prices = data.price || [];
-
-        const fmtDate = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "Europe/Athens",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit"
-        });
-        const fmtTime = new Intl.DateTimeFormat("el-GR", {
-          timeZone: "Europe/Athens",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false
-        });
-
-        const slots = [];
-        for (let i = 0; i < unixSeconds.length; i++) {
-          const p = prices[i];
-          if (p === null || p === undefined) continue;
-          const dt = new Date(unixSeconds[i] * 1000);
-          if (fmtDate.format(dt) === targetDate) {
-            const tStr = fmtTime.format(dt);
-            const hNum = parseInt(tStr.split(":")[0], 10);
-            slots.push({
-              ts: unixSeconds[i],
-              time: tStr,
-              hour: hNum,
-              mcp: Number(p),
-              isPark: hNum >= 6 && hNum <= 20
-            });
+        // 1. Πρωτεύουσα πηγή: το δικό σου API στο henex-alert.pages.dev (Επίσημο Excel EnEx + Backup)
+        try {
+          const proxyResp = await fetch(`https://henex-alert.pages.dev/api/prices?date=${targetDate}`);
+          if (proxyResp.ok) {
+            const pData = await proxyResp.json();
+            if (pData.ok && Array.isArray(pData.slots) && pData.slots.length > 0) {
+              sourceName = pData.source || "EnEx Group (Επίσημο Αρχείο)";
+              slots = pData.slots.map(s => ({
+                ts: s.timestamp,
+                time: s.time,
+                hour: s.hour,
+                mcp: Number(s.mcp_mwh),
+                isPark: s.is_park_hours !== undefined ? Boolean(s.is_park_hours) : (s.hour >= 6 && s.hour <= 20)
+              }));
+            }
           }
+        } catch (_) {}
+
+        // 2. Fallback απευθείας στο ENTSO-E / Energy-Charts API
+        if (slots.length === 0) {
+          const prevDate = new Date(nowGr.getTime() - 86400000).toISOString().split("T")[0];
+          const nextDate = new Date(nowGr.getTime() + 86400000).toISOString().split("T")[0];
+          const url = `https://api.energy-charts.info/price?bzn=GR&start=${prevDate}T00:00Z&end=${nextDate}T23:59Z`;
+
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+
+          const unixSeconds = data.unix_seconds || [];
+          const prices = data.price || [];
+
+          const fmtDate = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Europe/Athens",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+          });
+          const fmtTime = new Intl.DateTimeFormat("el-GR", {
+            timeZone: "Europe/Athens",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false
+          });
+
+          for (let i = 0; i < unixSeconds.length; i++) {
+            const p = prices[i];
+            if (p === null || p === undefined) continue;
+            const dt = new Date(unixSeconds[i] * 1000);
+            if (fmtDate.format(dt) === targetDate) {
+              const tStr = fmtTime.format(dt);
+              const hNum = parseInt(tStr.split(":")[0], 10);
+              slots.push({
+                ts: unixSeconds[i],
+                time: tStr,
+                hour: hNum,
+                mcp: Number(p),
+                isPark: hNum >= 6 && hNum <= 20
+              });
+            }
+          }
+          if (slots.length > 0) sourceName = "ENTSO-E / Energy-Charts (GR)";
         }
 
-        const payload = { date: targetDate, displayDate, slots };
+        const payload = { date: targetDate, displayDate, source: sourceName, slots };
         if (slots.length > 0) enexCache[enexDayMode] = payload;
         renderEnexView(payload);
       } catch (err) {
@@ -2199,6 +2219,9 @@
       const alertText = document.getElementById("enex-alert-text");
       const negBox = document.getElementById("enex-neg-list-box");
       const negList = document.getElementById("enex-neg-list");
+      const srcBadge = document.getElementById("enex-source-badge");
+
+      if (srcBadge) srcBadge.textContent = payload.source || "Live GR DAM";
 
       if (slots.length === 0) {
         banner.className = "rounded-2xl p-4 bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200 flex items-center justify-between gap-3";
