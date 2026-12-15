@@ -15,18 +15,18 @@ from firebase_admin import credentials, firestore
 # ============================================================================
 
 SOLIS_API_URL    = "https://www.soliscloud.com:13333"
-SOLIS_KEY_ID     = os.environ.get("SOLIS_KEY_ID", "")
-SOLIS_KEY_SECRET = os.environ.get("SOLIS_KEY_SECRET", "")
-PLANT_ID         = os.environ.get("SOLIS_PLANT_ID", "")
+SOLIS_KEY_ID     = os.environ.get("SOLIS_KEY_ID", "").strip()
+SOLIS_KEY_SECRET = os.environ.get("SOLIS_KEY_SECRET", "").strip()
+PLANT_ID         = os.environ.get("SOLIS_PLANT_ID", "").strip()
 
 # Ρυθμίσεις Telegram (@kouva_energy_bot -> Ομάδα KouVa Energy Alerts)
-TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHAT_ID   = os.environ.get("TELEGRAM_CHAT_ID", "-5522210533")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID   = os.environ.get("TELEGRAM_CHAT_ID", "-5522210533").strip()
 
 # Ρυθμίσεις SolarEdge ONE v2 (Οικιακό Φ/Β Στέγης 9,9 kW — Πενταπλάτανος)
 SOLAREDGE_SITE_ID       = "18760"
-SOLAREDGE_CLIENT_ID     = os.environ.get("SOLAREDGE_CLIENT_ID", "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68")
-SOLAREDGE_CLIENT_SECRET = os.environ.get("SOLAREDGE_CLIENT_SECRET", "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA=")
+SOLAREDGE_CLIENT_ID     = os.environ.get("SOLAREDGE_CLIENT_ID", "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68").strip()
+SOLAREDGE_CLIENT_SECRET = os.environ.get("SOLAREDGE_CLIENT_SECRET", "G/175qHbOtL3vxxcNMwYQ4No30KYhgGDpNceGBau5RA=").strip()
 SOLAREDGE_REDIRECT_URI  = "https://stavros84gr.github.io/solar-1mw-monitor/"
 SOLAREDGE_INITIAL_CODE  = ""
 SOLAREDGE_TOKEN_URL     = "https://monitoringapi.solaredge.com/v2/oauth2/token"
@@ -62,10 +62,11 @@ def init_firebase():
 
 def send_telegram(html_text: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-        return
+        print("Telegram: Λείπει το TELEGRAM_BOT_TOKEN ή TELEGRAM_CHAT_ID από τα GitHub Secrets!")
+        return False
     try:
         url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-        requests.post(
+        resp = requests.post(
             url,
             json={
                 "chat_id": TELEGRAM_CHAT_ID,
@@ -75,8 +76,15 @@ def send_telegram(html_text: str):
             },
             timeout=15,
         )
+        if resp.status_code == 200:
+            print("OK Telegram: Το μήνυμα στάλθηκε επιτυχώς!")
+            return True
+        else:
+            print(f"Σφάλμα Telegram ({resp.status_code}): {resp.text[:200]}")
+            return False
     except Exception as e:
         print(f"Σφάλμα Telegram: {e}")
+        return False
 
 
 def solis_post(endpoint: str, body: dict) -> dict:
@@ -252,8 +260,8 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
                     f"🕒 Ώρα: {now_athens.strftime('%H:%M')}\n\n"
                     + "\n".join(fault_reasons)
                 )
-                send_telegram(msg)
-                meta_ref.set({"last_fault_alert_ts": time.time()}, merge=True)
+                if send_telegram(msg):
+                    meta_ref.set({"last_fault_alert_ts": time.time()}, merge=True)
 
     # ------------------------------------------------------------------------
     # 2. ΒΡΑΔΙΝΗ ΣΥΝΟΨΗ ΗΜΕΡΑΣ (Μετά τις 20:15 ώρα Ελλάδας, 1 φορά την ημέρα)
@@ -298,8 +306,8 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
             f"{vav_line}"
         )
 
-        send_telegram(summary_msg)
-        meta_ref.set({"last_daily_summary_date": today_str}, merge=True)
+        if send_telegram(summary_msg):
+            meta_ref.set({"last_daily_summary_date": today_str}, merge=True)
 
 
 def get_solaredge_access_token(db) -> str:
