@@ -100,7 +100,6 @@
               <div class="text-[9px] font-bold tracking-[0.28em] text-white/90 uppercase mt-0.5">ENERGY</div>
             </div>
             <span id="data-mode-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">LIVE API</span>
-            <!-- MINI LIVE ENERGY FLOW WIDGET (PANEL -> GRID TOWER) -->
             <div id="header-flow-widget" class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-950/90 border border-slate-800 shadow-inner" title="Κατάσταση Ροής Ενέργειας προς ΔΕΔΔΗΕ">
               <svg width="92" height="22" viewBox="0 0 92 22" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <g transform="translate(2, 3)">
@@ -110,24 +109,19 @@
                   <line x1="10" y1="13" x2="10" y2="16" stroke="#94a3b8" stroke-width="1.4"/>
                   <line x1="6" y1="16" x2="14" y2="16" stroke="#94a3b8" stroke-width="1.4" stroke-linecap="round"/>
                 </g>
-
                 <line x1="23" y1="11" x2="69" y2="11" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
-
                 <g id="hdr-flow-producing">
                   <line id="hdr-flow-animated-line" x1="23" y1="11" x2="69" y2="11" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" class="energy-flow-active" style="--flow-speed: 0.9s;"/>
                   <polygon points="48,7.5 54,11 48,14.5" fill="#10b981"/>
                 </g>
-
                 <g id="hdr-flow-fault" class="hidden">
                   <circle cx="46" cy="11" r="7" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
                   <path d="M43 8L49 14M49 8L43 14" stroke="#f87171" stroke-width="1.8" stroke-linecap="round"/>
                 </g>
-
                 <g id="hdr-flow-sleep" class="hidden">
                   <rect x="31" y="3" width="30" height="16" rx="8" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.1"/>
                   <text x="46" y="13.5" text-anchor="middle" fill="#a5b4fc" font-size="8.5" font-weight="bold" font-family="sans-serif">🌙 zZ</text>
                 </g>
-
                 <g transform="translate(72, 2)">
                   <line x1="9" y1="2" x2="9" y2="18" stroke="#34d399" stroke-width="1.8" stroke-linecap="round"/>
                   <line x1="3" y1="5" x2="15" y2="5" stroke="#34d399" stroke-width="1.5" stroke-linecap="round"/>
@@ -529,7 +523,7 @@
     <!-- TAB 2: FINANCE & SETTLEMENTS (OPTIMUS & DAPEEP) -->
     <div id="view-finance" class="hidden space-y-6">
 
-      <!-- VISUAL PORTFOLIO SELECTOR CARDS (EXECUTIVE STYLE) -->
+      <!-- VISUAL PORTFOLIO SELECTOR CARDS -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <button onclick="setFinanceParkFilter('all')" id="fin-card-all"
           class="text-left p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border-2 border-amber-500 shadow-lg shadow-amber-500/10 transition-all cursor-pointer relative overflow-hidden group">
@@ -1300,6 +1294,32 @@
           renderLoginLogsUI();
         });
       }
+
+      onSnapshot(doc(db, "market_prices", "gr_dam"), (snap) => {
+        if (!snap.exists()) return;
+        const mData = snap.data();
+        if (mData.today) {
+          const [y, m, d] = String(mData.today.date || "").split("-");
+          enexCache.today = {
+            date: mData.today.date,
+            displayDate: y ? `${d}/${m}/${y}` : "--",
+            source: mData.today.source || "EnEx Group",
+            slots: mData.today.slots || []
+          };
+        }
+        if (mData.tomorrow) {
+          const [y, m, d] = String(mData.tomorrow.date || "").split("-");
+          enexCache.tomorrow = {
+            date: mData.tomorrow.date,
+            displayDate: y ? `${d}/${m}/${y}` : "--",
+            source: mData.tomorrow.source || "EnEx Group",
+            slots: mData.tomorrow.slots || []
+          };
+        }
+        if (!document.getElementById("view-enex").classList.contains("hidden")) {
+          loadEnexDamPrices();
+        }
+      });
     }
 
     function renderSolisDashboard(data) {
@@ -1905,22 +1925,14 @@
           maintainAspectRatio: false,
           plugins: {
             legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => `${ctx.parsed.y.toLocaleString("el-GR")} ${unit}`
-              }
-            }
+            tooltip: { callbacks: { label: (ctx) => `${ctx.parsed.y.toLocaleString("el-GR")} ${unit}` } }
           },
           scales: {
             x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
             y: {
               beginAtZero: true,
               grid: { color: "rgba(148, 163, 184, 0.1)" },
-              ticks: {
-                color: "#94a3b8",
-                font: { size: 11 },
-                callback: (v) => `${v} ${unit}`
-              }
+              ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} ${unit}` }
             }
           }
         }
@@ -2130,7 +2142,7 @@
       const dateBadge = document.getElementById("enex-date-badge");
       if (dateBadge) dateBadge.textContent = displayDate;
 
-      if (enexCache[enexDayMode] && enexCache[enexDayMode].date === targetDate) {
+      if (enexCache[enexDayMode] && enexCache[enexDayMode].date === targetDate && enexCache[enexDayMode].slots.length > 0) {
         renderEnexView(enexCache[enexDayMode]);
         return;
       }
@@ -2141,7 +2153,6 @@
         let slots = [];
         let sourceName = "EnEx Group / ENTSO-E";
 
-        // 1. Πρωτεύουσα πηγή: το δικό σου API στο henex-alert.pages.dev (Επίσημο Excel EnEx + Backup)
         try {
           const proxyResp = await fetch(`https://henex-alert.pages.dev/api/prices?date=${targetDate}`);
           if (proxyResp.ok) {
@@ -2159,57 +2170,16 @@
           }
         } catch (_) {}
 
-        // 2. Fallback απευθείας στο ENTSO-E / Energy-Charts API
-        if (slots.length === 0) {
-          const prevDate = new Date(nowGr.getTime() - 86400000).toISOString().split("T")[0];
-          const nextDate = new Date(nowGr.getTime() + 86400000).toISOString().split("T")[0];
-          const url = `https://api.energy-charts.info/price?bzn=GR&start=${prevDate}T00:00Z&end=${nextDate}T23:59Z`;
-
-          const resp = await fetch(url);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const data = await resp.json();
-
-          const unixSeconds = data.unix_seconds || [];
-          const prices = data.price || [];
-
-          const fmtDate = new Intl.DateTimeFormat("en-CA", {
-            timeZone: "Europe/Athens",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit"
-          });
-          const fmtTime = new Intl.DateTimeFormat("el-GR", {
-            timeZone: "Europe/Athens",
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false
-          });
-
-          for (let i = 0; i < unixSeconds.length; i++) {
-            const p = prices[i];
-            if (p === null || p === undefined) continue;
-            const dt = new Date(unixSeconds[i] * 1000);
-            if (fmtDate.format(dt) === targetDate) {
-              const tStr = fmtTime.format(dt);
-              const hNum = parseInt(tStr.split(":")[0], 10);
-              slots.push({
-                ts: unixSeconds[i],
-                time: tStr,
-                hour: hNum,
-                mcp: Number(p),
-                isPark: hNum >= 6 && hNum <= 20
-              });
-            }
-          }
-          if (slots.length > 0) sourceName = "ENTSO-E / Energy-Charts (GR)";
+        if (slots.length === 0 && enexCache[enexDayMode] && enexCache[enexDayMode].date === targetDate) {
+          renderEnexView(enexCache[enexDayMode]);
+          return;
         }
 
         const payload = { date: targetDate, displayDate, source: sourceName, slots };
         if (slots.length > 0) enexCache[enexDayMode] = payload;
         renderEnexView(payload);
       } catch (err) {
-        document.getElementById("enex-alert-text").textContent =
-          `Δεν ήταν δυνατή η ανάκτηση τιμών (${err.message}).`;
+        renderEnexView({ date: targetDate, displayDate, source: "Pending", slots: [] });
       }
     }
 
