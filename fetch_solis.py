@@ -214,11 +214,12 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
     meta = meta_snap.to_dict() if meta_snap.exists else {}
 
     # ------------------------------------------------------------------------
-    # 1. ΑΜΕΣΟ ALERT ΒΛΑΒΗΣ / ΠΤΩΣΗΣ ΑΠΟΔΟΣΗΣ (Εν ώρα ηλιοφάνειας, max 1 ανά 2 ώρες)
+    # 1. ΑΜΕΣΟ ALERT ΒΛΑΒΗΣ / ΔΙΑΚΟΠΗΣ INTERNET / ΠΤΩΣΗΣ ΑΠΟΔΟΣΗΣ (max 1 ανά 2 ώρες)
     # ------------------------------------------------------------------------
     if is_daylight and solis_data["total_inverters"] > 0:
         online = solis_data["online_inverters"]
         total_inv = solis_data["total_inverters"]
+        total_pac = float(solis_data.get("total_pac_kw", 0) or 0)
         inverters = solis_data["inverters"]
         avg_today = (
             sum(i["etoday_kwh"] for i in inverters) / len(inverters)
@@ -227,10 +228,12 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
 
         fault_reasons = []
         if online == 0:
-            fault_reasons.append("🚨 <b>ΟΛΙΚΗ ΔΙΑΚΟΠΗ (0/5 Inverters Online)</b> — Ελέγξτε τη γενική ασφάλεια AC στον Υ/Σ!")
+            fault_reasons.append("🚨 <b>ΟΛΙΚΗ ΔΙΑΚΟΠΗ / OFFLINE (0/5 Inverters)</b> — Πιθανή διακοπή internet στο πάρκο ή πτώση γενικής ασφάλειας AC!")
         elif online < total_inv:
             offline_sns = [i["sn"][-3:] for i in inverters if not i["online"]]
             fault_reasons.append(f"⚠️ <b>{total_inv - online} Inverter Offline</b> (SN: {', '.join(offline_sns)})")
+        elif 10 <= hour <= 15 and total_pac <= 0.05:
+            fault_reasons.append("📡 <b>Μηδενική Ισχύς Εν Ώρα Ηλιοφάνειας (0.00 kW)</b> — Πιθανό «πάγωμα» δεδομένων λόγω διακοπής internet!")
 
         if avg_today > 15:
             for inv in inverters:
@@ -244,7 +247,7 @@ def evaluate_and_notify_telegram(db, solis_data: dict):
             last_fault_ts = float(meta.get("last_fault_alert_ts", 0))
             if (time.time() - last_fault_ts) >= 7200:  # Ανά 2 ώρες μέγιστο
                 msg = (
-                    "🚨 <b>KouVa Energy — Ειδοποίηση Βλάβης / Απόκλισης</b>\n"
+                    "🚨 <b>KouVa Energy — Ειδοποίηση Βλάβης / Διακοπής</b>\n"
                     "🏭 Πάρκο: <b>Κουτσοκώστας Σταύρος (Solis)</b>\n"
                     f"🕒 Ώρα: {now_athens.strftime('%H:%M')}\n\n"
                     + "\n".join(fault_reasons)
