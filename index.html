@@ -1328,15 +1328,17 @@
       const updated = data.updated_at ? new Date(data.updated_at).toLocaleString("el-GR") : "Άγνωστο";
       document.getElementById("last-updated-text").textContent = `Τελευταία ενημέρωση: ${updated}`;
 
-      const pac = Number(data.total_pac_kw || 0);
-      const todayKwh = Number(data.total_etoday_kwh || 0);
+      const online = Number(data.online_inverters || 0);
+      const totalInv = Number(data.total_inverters || 5);
+      const allOffline = (online === 0 && totalInv > 0);
+
+      const pac = allOffline ? 0 : Number(data.total_pac_kw || 0);
+      const todayKwh = allOffline ? 0 : Number(data.total_etoday_kwh || 0);
       let monthKwh = Number(data.total_emonth_kwh || 0);
       if (monthKwh <= 0 && Array.isArray(data.history?.daily)) {
         monthKwh = data.history.daily.reduce((s, d) => s + Number(d.kwh || 0), 0);
       }
       const monthMwh = monthKwh / 1000;
-      const online = Number(data.online_inverters || 0);
-      const totalInv = Number(data.total_inverters || 5);
       const nowHour = new Date().getHours();
       const isNightTime = nowHour >= 18 || nowHour < 7;
 
@@ -1428,9 +1430,9 @@
         const snStr = String(inv.sn || "");
         const suffix = snStr.slice(-3);
         const zone = INVERTER_ZONES[suffix] || { cadColor: "#94a3b8", label: inv.name, zoneName: "" };
-        const invToday = Number(inv.etoday_kwh || 0);
-        const diffPct = avgToday > 10 ? ((invToday - avgToday) / avgToday) * 100 : 0;
-
+        const invToday = (!inv.online || allOffline) ? 0 : Number(inv.etoday_kwh || 0);
+        const invPac = (!inv.online || allOffline) ? 0 : Number(inv.pac_kw || 0);
+        const diffPct = avgToday > 10 && inv.online ? ((invToday - avgToday) / avgToday) * 100 : 0;
         const diffBadge = Math.abs(diffPct) < 5
           ? `<span class="text-xs text-emerald-400 font-medium">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%</span>`
           : (diffPct <= -10
@@ -1457,7 +1459,7 @@
               </div>
             </td>
             <td class="px-5 py-3.5">${dot}</td>
-            <td class="px-5 py-3.5 font-semibold text-amber-400">${Number(inv.pac_kw || 0).toFixed(2)} kW</td>
+            <td class="px-5 py-3.5 font-semibold text-amber-400">${invPac.toFixed(2)} kW</td>
             <td class="px-5 py-3.5 text-slate-200">${invToday.toFixed(1)} kWh</td>
             <td class="px-5 py-3.5">${diffBadge}</td>
             <td class="px-5 py-3.5 text-slate-300">${(Number(inv.emonth_kwh || 0) / 1000).toFixed(2)} MWh</td>
