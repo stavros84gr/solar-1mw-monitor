@@ -1543,8 +1543,12 @@
       if (!tablesLayer || !invLayer) return;
 
       const inverters = latestSolisData?.inverters || [];
+      const onlineCnt = Number(latestSolisData?.online_inverters || 0);
+      const totalCnt = Number(latestSolisData?.total_inverters || 5);
+      const allOffline = (onlineCnt === 0 && totalCnt > 0);
+
       const avgToday = inverters.length > 0
-        ? inverters.reduce((acc, item) => acc + Number(item.etoday_kwh || 0), 0) / inverters.length
+        ? inverters.reduce((acc, item) => acc + ((!item.online || allOffline) ? 0 : Number(item.etoday_kwh || 0)), 0) / inverters.length
         : 0;
       const nowHour = new Date().getHours();
       const isNightTime = nowHour >= 18 || nowHour < 7;
@@ -1552,9 +1556,12 @@
       const invStatsBySuffix = {};
       inverters.forEach(inv => {
         const sfx = String(inv.sn || "").slice(-3);
-        const today = Number(inv.etoday_kwh || 0);
-        const diffPct = avgToday > 10 ? ((today - avgToday) / avgToday) * 100 : 0;
-        invStatsBySuffix[sfx] = { ...inv, diffPct };
+        const isOff = (!inv.online || allOffline);
+        const today = isOff ? 0 : Number(inv.etoday_kwh || 0);
+        const pacKw = isOff ? 0 : Number(inv.pac_kw || 0);
+        const tempC = isOff ? 0 : Number(inv.temp_c || 0);
+        const diffPct = (avgToday > 10 && !isOff) ? ((today - avgToday) / avgToday) * 100 : 0;
+        invStatsBySuffix[sfx] = { ...inv, pac_kw: pacKw, etoday_kwh: today, temp_c: tempC, diffPct };
       });
 
       tablesLayer.innerHTML = PARK_TABLES.map(tbl => {
@@ -1632,7 +1639,7 @@
         : (INVERTER_ZONES[selectedInverterSuffix] || INVERTER_ZONES["007"]);
       const activeStat = invStatsBySuffix[selectedInverterSuffix];
 
-      const totalPac = Number(latestSolisData?.total_pac_kw || 0);
+      const totalPac = allOffline ? 0 : Number(latestSolisData?.total_pac_kw || 0);
       const subKwEl = document.getElementById("svg-substation-kw");
       const subRectEl = document.getElementById("svg-substation-rect");
       const subLblEl = document.getElementById("svg-substation-lbl");
@@ -1676,7 +1683,7 @@
       if (calloutEl) {
         if (selectedInverterSuffix === "substation") {
           const loadPct = Math.round((totalPac / 500) * 100);
-          const totToday = Number(latestSolisData?.total_etoday_kwh || 0);
+          const totToday = allOffline ? 0 : Number(latestSolisData?.total_etoday_kwh || 0);
           calloutEl.setAttribute("transform", "translate(460, 514)");
           calloutEl.innerHTML = `
             <rect x="0" y="0" width="275" height="52" rx="10" fill="rgba(9, 13, 22, 0.96)" stroke="#10b981" stroke-width="2" />
@@ -1708,7 +1715,7 @@
       const badgeEl = document.getElementById("insp-badge");
       if (selectedInverterSuffix === "substation") {
         const loadPct = Math.round((totalPac / 500) * 100);
-        const totToday = Number(latestSolisData?.total_etoday_kwh || 0);
+        const totToday = allOffline ? 0 : Number(latestSolisData?.total_etoday_kwh || 0);
         let totMonth = Number(latestSolisData?.total_emonth_kwh || 0);
         if (totMonth <= 0 && Array.isArray(latestSolisData?.history?.daily)) {
           totMonth = latestSolisData.history.daily.reduce((s, d) => s + Number(d.kwh || 0), 0);
