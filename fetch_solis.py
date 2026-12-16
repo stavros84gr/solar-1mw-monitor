@@ -148,7 +148,7 @@ def fetch_solis_data(db):
         # Μετατροπή ισχύος & ενέργειας σε kW / kWh
         pac_raw = float(item.get("pac", 0) or 0)
         pac_unit = str(item.get("pacStr", "kW")).lower()
-        pac_kw = pac_raw / 1000.0 if pac_unit == "w" else pac_raw
+        pac_kw = (pac_raw / 1000.0 if pac_unit == "w" else pac_raw) if is_online else 0.0
 
         etoday_raw = float(item.get("etoday", 0) or 0)
         etoday_unit = str(item.get("etodayStr", "kWh")).lower()
@@ -158,7 +158,7 @@ def fetch_solis_data(db):
         emonth_unit = str(item.get("emonthStr", "kWh")).lower()
         emonth_kwh = emonth_raw * 1000.0 if emonth_unit == "mwh" else emonth_raw
 
-        temp_c = float(item.get("inverterTemperature", 0) or 0)
+        temp_c = float(item.get("inverterTemperature", 0) or 0) if is_online else 0.0
 
         total_pac_kw += pac_kw
         total_etoday_kwh += etoday_kwh
@@ -175,14 +175,14 @@ def fetch_solis_data(db):
             "temp_c": round(temp_c, 1),
         })
 
-    # Ιστορικά δεδομένα σταθμού (Ημέρα / Μήνας / Έτος)
-    daily_hist = []
-    monthly_hist = []
-    yearly_hist = []
-    monthly_by_year = {}
-
-    try:
-        month_str = now_gr.strftime("%Y-%m")
+    # Αν κανένα inverter δεν είναι Online (π.χ. διακοπή internet), το SolisCloud κρατάει
+    # παγωμένη την τελευταία ημερήσια ένδειξη από προηγούμενη μέρα -> μηδενίζουμε το σημερινό σύνολο
+    if online_count == 0 and len(inverters) > 0:
+        total_pac_kw = 0.0
+        total_etoday_kwh = 0.0
+        for inv in inverters:
+            inv["pac_kw"] = 0.0
+            inv["etoday_kwh"] = 0.0
         d_res = solis_post("/v1/api/stationMonth", {"id": plant_id, "money": "EUR", "month": month_str, "timeZone": 2})
         for d in d_res.get("data", []) or []:
             date_val = str(d.get("dateStr") or d.get("timeStr") or "")
