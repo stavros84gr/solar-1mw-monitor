@@ -1261,11 +1261,13 @@
         }
         if (mData.tomorrow) {
           const [y, m, d] = String(mData.tomorrow.date || "").split("-");
+          const rawTomSlots = mData.tomorrow.slots || [];
+          const validTomSlots = rawTomSlots.length >= 20 ? rawTomSlots : [];
           enexCache.tomorrow = {
             date: mData.tomorrow.date,
             displayDate: y ? `${d}/${m}/${y}` : "--",
             source: mData.tomorrow.source || "EnEx Group",
-            slots: mData.tomorrow.slots || []
+            slots: validTomSlots
           };
         }
         updateControlCenterNegZeroCard();
@@ -2181,7 +2183,7 @@
           const apiResp = await fetch(`https://henex-alert.pages.dev/api/prices?date=${targetDate}`);
           if (apiResp.ok) {
             const apiJson = await apiResp.json();
-            if (apiJson.ok && Array.isArray(apiJson.slots) && apiJson.slots.length > 0) {
+            if (apiJson.ok && Array.isArray(apiJson.slots) && apiJson.slots.length >= 20) {
               sourceLabel = apiJson.source || "EnEx Group (Επίσημο Αρχείο)";
               slots = apiJson.slots.map(s => ({
                 ts: s.timestamp,
@@ -2204,13 +2206,14 @@
           const fmtDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens", year: "numeric", month: "2-digit", day: "2-digit" });
           const fmtTime = new Intl.DateTimeFormat("el-GR", { timeZone: "Europe/Athens", hour: "2-digit", minute: "2-digit", hour12: false });
 
+          const parsedSlots = [];
           for (let i = 0; i < unixSec.length; i++) {
             if (prices[i] === null || prices[i] === undefined) continue;
             const dt = new Date(unixSec[i] * 1000);
             if (fmtDate.format(dt) === targetDate) {
               const tStr = fmtTime.format(dt);
               const hNum = parseInt(tStr.split(":")[0], 10);
-              slots.push({
+              parsedSlots.push({
                 ts: unixSec[i],
                 time: tStr,
                 hour: hNum,
@@ -2219,11 +2222,14 @@
               });
             }
           }
-          sourceLabel = "ENTSO-E / Energy-Charts (GR Live)";
+          if (parsedSlots.length >= 20) {
+            slots = parsedSlots;
+            sourceLabel = "ENTSO-E / Energy-Charts (GR Live)";
+          }
         }
 
         const payload = { date: targetDate, displayDate, source: sourceLabel, slots };
-        if (slots.length > 0) enexCache[enexDayMode] = payload;
+        if (slots.length >= 20) enexCache[enexDayMode] = payload;
         updateControlCenterNegZeroCard();
         renderEnexView(payload);
       } catch (err) {
