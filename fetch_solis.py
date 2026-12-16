@@ -183,6 +183,14 @@ def fetch_solis_data(db):
         for inv in inverters:
             inv["pac_kw"] = 0.0
             inv["etoday_kwh"] = 0.0
+
+    # Ιστορικά δεδομένα σταθμού (Ημέρα / Μήνας / Έτος)
+    daily_hist = []
+    monthly_hist = []
+    yearly_hist = []
+
+    try:
+        month_str = now_gr.strftime("%Y-%m")
         d_res = solis_post("/v1/api/stationMonth", {"id": plant_id, "money": "EUR", "month": month_str, "timeZone": 2})
         for d in d_res.get("data", []) or []:
             date_val = str(d.get("dateStr") or d.get("timeStr") or "")
@@ -435,7 +443,6 @@ def sync_enex_prices_and_notify(db):
     if tomorrow_payload:
         update_body["tomorrow"] = tomorrow_payload
     else:
-        # Καθαρίζουμε τυχόν ημιτελή αυριανά δεδομένα αν δεν έχει δημοσιευτεί πλήρες 24ωρο
         update_body["tomorrow"] = {
             "date": tomorrow_date.strftime("%Y-%m-%d"),
             "source": "Pending",
@@ -505,7 +512,6 @@ def check_solis_alerts(db, solis_payload: dict, prev_data: dict):
         return
 
     now_gr = dt.datetime.now(TZ_GR)
-    # Έλεγχος σφαλμάτων μόνο σε ώρες ηλιοφάνειας (08:30 - 17:30)
     if not (8 <= now_gr.hour <= 17):
         return
 
@@ -518,7 +524,6 @@ def check_solis_alerts(db, solis_payload: dict, prev_data: dict):
     alert_state = alert_snap.to_dict() if alert_snap.exists else {}
     today_key = now_gr.strftime("%Y-%m-%d")
 
-    # 1. Ολική διακοπή (0/5 online)
     if total > 0 and online == 0:
         if alert_state.get("last_outage_date") != today_key:
             send_telegram_message(
@@ -529,7 +534,6 @@ def check_solis_alerts(db, solis_payload: dict, prev_data: dict):
             alert_ref.set({"last_outage_date": today_key}, merge=True)
         return
 
-    # 2. Μεμονωμένο inverter offline
     offline_invs = [i for i in inverters if not i.get("online")]
     if offline_invs:
         off_sns = ",".join(sorted(i["sn"][-3:] for i in offline_invs))
