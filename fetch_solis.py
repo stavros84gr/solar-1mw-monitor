@@ -290,11 +290,11 @@ def get_solaredge_v2_token(db) -> str | None:
         print("[SOLAREDGE] Λείπει το SOLAREDGE_REFRESH_TOKEN (χρειάζεται OAuth2 Authorization Code 1 φορά).", flush=True)
         return None
 
-    # Επίσημα SolarEdge Developer Platform v2 OAuth2 token endpoints
+    # Επίσημα SolarEdge ONE OAuth2 token endpoints (connect.solaredge.com)
     token_urls = [
-        "https://monitoringapi.solaredge.com/v2/oauth/token",
-        "https://auth.solaredge.com/oauth2/token",
-        "https://monitoringapi.solaredge.com/oauth2/token",
+        "https://connect.solaredge.com/token",
+        "https://connect.solaredge.com/oauth/token",
+        "https://connect.solaredge.com/oauth2/token",
     ]
     payload = {
         "grant_type": "refresh_token",
