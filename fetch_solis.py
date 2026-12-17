@@ -285,9 +285,43 @@ def get_solaredge_v2_token(db) -> str | None:
         doc = db.collection("secrets").document("solaredge_oauth").get()
         if doc.exists:
             refresh_token = (doc.to_dict() or {}).get("refresh_token", "")
-    if not refresh_token:
-        print("[SOLAREDGE] Δεν βρέθηκε refresh_token για OAuth2 v2.", flush=True)
-        return None
+    # Αν υπάρχει refresh_token, κάνουμε refresh, αλλιώς client_credentials (για ήδη εξουσιοδοτημένο site)
+    token_urls = [
+        "https://monitoring.solaredge.com/oauth2/token",
+        "https://api.solaredge.com/oauth2/token",
+    ]
+    payload = (
+        {
+            "grant_type": "refresh_token",
+            "client_id": SOLAREDGE_CLIENT_ID,
+            "client_secret": SOLAREDGE_CLIENT_SECRET,
+            "refresh_token": refresh_token,
+        }
+        if refresh_token
+        else {
+            "grant_type": "client_credentials",
+            "client_id": SOLAREDGE_CLIENT_ID,
+            "client_secret": SOLAREDGE_CLIENT_SECRET,
+        }
+    )
+    last_err = None
+    for url in token_urls:
+        try:
+            r = requests.post(url, data=payload, timeout=20)
+            if r.status_code == 200:
+                tok_data = r.json()
+                new_rt = tok_data.get("refresh_token")
+                if new_rt:
+                    db.collection("secrets").document("solaredge_oauth").set(
+                        {"refresh_token": new_rt, "updated_at": dt.datetime.now(TZ_GR).isoformat()},
+                        merge=True,
+                    )
+                return tok_data.get("access_token")
+            last_err = f"HTTP {r.status_code}: {r.text[:160]}"
+        except Exception as e:
+            last_err = e
+    print(f"[SOLAREDGE] Σφάλμα OAuth2 token: {last_err}", flush=True)
+    return None
     try:
         r = requests.post(
             "https://monitoring.solaredge.com/oauth2/token",
