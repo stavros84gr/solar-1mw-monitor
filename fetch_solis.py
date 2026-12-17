@@ -34,6 +34,9 @@ SOLIS_PLANT_ID = os.getenv("SOLIS_PLANT_ID", "").strip()
 # SolarEdge Credentials
 SOLAREDGE_API_KEY = os.getenv("SOLAREDGE_API_KEY", "").strip()
 SOLAREDGE_SITE_ID = os.getenv("SOLAREDGE_SITE_ID", "18760").strip()
+SOLAREDGE_CLIENT_ID = os.getenv("SOLAREDGE_CLIENT_ID", "").strip()
+SOLAREDGE_CLIENT_SECRET = os.getenv("SOLAREDGE_CLIENT_SECRET", "").strip()
+SOLAREDGE_REFRESH_TOKEN = os.getenv("SOLAREDGE_REFRESH_TOKEN", "").strip()
 
 # Telegram Credentials
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
@@ -273,16 +276,59 @@ def fetch_solis_data(db):
 # ==============================================================================
 # 2. SOLAREDGE API CLIENT (HOME ROOFTOP 9.9 kWp)
 # ==============================================================================
+def get_solaredge_v2_token(db) -> str | None:
+    """Ανακτά/ανανεώνει OAuth2 Access Token για το SolarEdge v2 API."""
+    if not (SOLAREDGE_CLIENT_ID and SOLAREDGE_CLIENT_SECRET):
+        return None
+    refresh_token = SOLAREDGE_REFRESH_TOKEN
+    if not refresh_token:
+        doc = db.collection("secrets").document("solaredge_oauth").get()
+        if doc.exists:
+            refresh_token = (doc.to_dict() or {}).get("refresh_token", "")
+    if not refresh_token:
+        print("[SOLAREDGE] Δεν βρέθηκε refresh_token για OAuth2 v2.", flush=True)
+        return None
+    try:
+        r = requests.post(
+            "https://monitoring.solaredge.com/oauth2/token",
+            data={
+                "grant_type": "refresh_token",
+                "client_id": SOLAREDGE_CLIENT_ID,
+                "client_secret": SOLAREDGE_CLIENT_SECRET,
+                "refresh_token": refresh_token,
+            },
+            timeout=20,
+        )
+        r.raise_for_status()
+        tok_data = r.json()
+        new_rt = tok_data.get("refresh_token")
+        if new_rt:
+            db.collection("secrets").document("solaredge_oauth").set(
+                {"refresh_token": new_rt, "updated_at": dt.datetime.now(TZ_GR).isoformat()},
+                merge=True,
+            )
+        return tok_data.get("access_token")
+    except Exception as e:
+        print(f"[SOLAREDGE] Σφάλμα ανανέωσης OAuth2 token: {e}", flush=True)
+        return None
+
+
 def fetch_solaredge_data(db):
-    if not (SOLAREDGE_API_KEY and SOLAREDGE_SITE_ID):
-        print("[SOLAREDGE] Παράλειψη (λείπει SOLAREDGE_API_KEY).", flush=True)
+    access_token = None
+    if not SOLAREDGE_API_KEY and SOLAREDGE_CLIENT_ID and SOLAREDGE_CLIENT_SECRET:
+        access_token = get_solaredge_v2_token(db)
+
+    if not (SOLAREDGE_API_KEY or access_token) or not SOLAREDGE_SITE_ID:
+        print("[SOLAREDGE] Παράλειψη (λείπει SOLAREDGE_API_KEY ή OAuth2 token).", flush=True)
         return None
 
     now_gr = dt.datetime.now(TZ_GR)
     base_url = f"https://monitoringapi.solaredge.com/site/{SOLAREDGE_SITE_ID}"
+    req_headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
+    auth_params = {} if access_token else {"api_key": SOLAREDGE_API_KEY}
 
     try:
-        ov_resp = requests.get(f"{base_url}/overview", params={"api_key": SOLAREDGE_API_KEY}, timeout=20)
+        ov_resp = requests.get(f"{base_url}/overview", params=auth_params, headers=req_headers, timeout=20)
         ov_resp.raise_for_status()
         ov = ov_resp.json().get("overview", {})
 
@@ -297,7 +343,8 @@ def fetch_solaredge_data(db):
         end_today = now_gr.strftime("%Y-%m-%d")
         d_resp = requests.get(
             f"{base_url}/energy",
-            params={"api_key": SOLAREDGE_API_KEY, "timeUnit": "DAY", "startDate": start_month, "endDate": end_today},
+            params={**auth_params, "timeUnit": "DAY", "startDate": start_month, "endDate": end_today},
+            headers=req_headers,
             timeout=20,
         )
         daily_list = []
@@ -310,7 +357,8 @@ def fetch_solaredge_data(db):
         # Μηνιαία παραγωγή από το 2012 για σύγκριση ετών
         m_resp = requests.get(
             f"{base_url}/energy",
-            params={"api_key": SOLAREDGE_API_KEY, "timeUnit": "MONTH", "startDate": "2012-10-01", "endDate": end_today},
+            params={**auth_params, "timeUnit": "MONTH", "startDate": "2012-10-01", "endDate": end_today},
+            headers=req_headers,
             timeout=25,
         )
         monthly_current_year = []
