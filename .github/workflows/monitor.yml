@@ -22,6 +22,8 @@ jobs:
 
       - name: Run Solis Collector
         env:
+          SOLAREDGE_API_KEY: ${{ secrets.SOLAREDGE_API_KEY }}
+          SOLAREDGE_SITE_ID: ${{ secrets.SOLAREDGE_SITE_ID }}
           MOCK_MODE: ${{ secrets.MOCK_MODE }}
           SOLIS_API_URL: ${{ secrets.SOLIS_API_URL }}
           SOLIS_KEY_ID: ${{ secrets.SOLIS_KEY_ID }}
