@@ -105,9 +105,18 @@ def solis_post(endpoint: str, body_dict: dict) -> dict:
     }
 
     url = f"{SOLIS_API_URL}{endpoint}"
-    resp = requests.post(url, data=body_str.encode("utf-8"), headers=headers, timeout=25)
-    resp.raise_for_status()
-    return resp.json()
+    last_err = None
+    for attempt in range(2):
+        try:
+            resp = requests.post(url, data=body_str.encode("utf-8"), headers=headers, timeout=45)
+            resp.raise_for_status()
+            return resp.json()
+        except requests.exceptions.RequestException as e:
+            last_err = e
+            print(f"[SOLIS] Προσπάθεια {attempt + 1}/2 απέτυχε ({endpoint}): {e}", flush=True)
+            if attempt == 0:
+                time.sleep(3)
+    raise last_err
 
 
 def fetch_solis_data(db):
@@ -554,10 +563,13 @@ def main():
     print("=== KouVa Energy Sync Started ===", flush=True)
     db = init_firestore()
 
-    solis_res = fetch_solis_data(db)
-    if solis_res:
-        solis_payload, prev_solis = solis_res
-        check_solis_alerts(db, solis_payload, prev_solis)
+    try:
+        solis_res = fetch_solis_data(db)
+        if solis_res:
+            solis_payload, prev_solis = solis_res
+            check_solis_alerts(db, solis_payload, prev_solis)
+    except Exception as e:
+        print(f"[SOLIS] Αδυναμία ανάκτησης σε αυτόν τον κύκλο (θα ξαναδοκιμάσει): {e}", flush=True)
 
     fetch_solaredge_data(db)
     sync_enex_prices_and_notify(db)
