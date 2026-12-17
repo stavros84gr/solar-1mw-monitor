@@ -1184,6 +1184,8 @@
 
       const portfolioKpis = document.getElementById("portfolio-top-kpis");
       if (portfolioKpis) portfolioKpis.classList.toggle("hidden", tab === "solaredge");
+      const outageBanner = document.getElementById("outage-banner");
+      if (outageBanner && tab === "solaredge") outageBanner.classList.add("hidden");
       const miniCard = document.getElementById("home-rooftop-mini-card");
       const isAdminUser = isPreviewEnv || (auth.currentUser?.email || "").toLowerCase() === ADMIN_EMAIL;
       if (miniCard) miniCard.classList.toggle("hidden", tab === "solaredge" || !isAdminUser);
