@@ -357,41 +357,52 @@ def fetch_solaredge_data(db):
         return None
 
     now_gr = dt.datetime.now(TZ_GR)
-    base_url = f"https://monitoringapi.solaredge.com/site/{SOLAREDGE_SITE_ID}"
-    req_headers = {"Authorization": f"Bearer {access_token}"} if access_token else {}
-    auth_params = {} if access_token else {"api_key": SOLAREDGE_API_KEY}
+    base_url = f"https://monitoringapi.solaredge.com/v2/sites/{SOLAREDGE_SITE_ID}"
+    req_headers = (
+        {"Authorization": f"Bearer {access_token}"}
+        if access_token
+        else {"X-API-Key": SOLAREDGE_API_KEY}
+    )
 
     try:
-        ov_resp = requests.get(f"{base_url}/overview", params=auth_params, headers=req_headers, timeout=20)
-        ov_resp.raise_for_status()
-        ov = ov_resp.json().get("overview", {})
+        # Live ισχύς v2
+        live_resp = requests.get(f"{base_url}/power/live", headers=req_headers, timeout=20)
+        pac_kw = 0.0
+        if live_resp.status_code == 200:
+            live_data = live_resp.json()
+            pac_kw = float(live_data.get("power", live_data.get("currentPower", {}).get("power", 0)) or 0) / 1000.0
+        else:
+            print(f"[SOLAREDGE] v2 /power/live HTTP {live_resp.status_code}: {live_resp.text[:160]}", flush=True)
 
-        pac_kw = float(ov.get("currentPower", {}).get("power", 0) or 0) / 1000.0
-        today_kwh = float(ov.get("lastDayData", {}).get("energy", 0) or 0) / 1000.0
-        month_kwh = float(ov.get("lastMonthData", {}).get("energy", 0) or 0) / 1000.0
-        year_kwh = float(ov.get("lastYearData", {}).get("energy", 0) or 0) / 1000.0
-        lifetime_mwh = float(ov.get("lifeTimeData", {}).get("energy", 0) or 0) / 1_000_000.0
-
-        # Ημερήσια παραγωγή τρέχοντος μήνα
+        # Ενεργειακά δεδομένα ημέρας/μήνα/έτους
         start_month = now_gr.replace(day=1).strftime("%Y-%m-%d")
         end_today = now_gr.strftime("%Y-%m-%d")
         d_resp = requests.get(
             f"{base_url}/energy",
-            params={**auth_params, "timeUnit": "DAY", "startDate": start_month, "endDate": end_today},
+            params={"timeUnit": "DAY", "startDate": start_month, "endDate": end_today},
             headers=req_headers,
             timeout=20,
         )
         daily_list = []
+        today_kwh = 0.0
+        month_kwh = 0.0
         if d_resp.status_code == 200:
             for item in d_resp.json().get("energy", {}).get("values", []):
                 val = item.get("value")
                 if val is not None:
-                    daily_list.append({"date": item["date"][:10], "kwh": round(float(val) / 1000.0, 2)})
+                    kwh_v = round(float(val) / 1000.0, 2)
+                    d_str = item["date"][:10]
+                    daily_list.append({"date": d_str, "kwh": kwh_v})
+                    month_kwh += kwh_v
+                    if d_str == end_today:
+                        today_kwh = kwh_v
+        else:
+            print(f"[SOLAREDGE] v2 /energy (DAY) HTTP {d_resp.status_code}: {d_resp.text[:160]}", flush=True)
 
         # Μηνιαία παραγωγή από το 2012 για σύγκριση ετών
         m_resp = requests.get(
             f"{base_url}/energy",
-            params={**auth_params, "timeUnit": "MONTH", "startDate": "2012-10-01", "endDate": end_today},
+            params={"timeUnit": "MONTH", "startDate": "2012-10-01", "endDate": end_today},
             headers=req_headers,
             timeout=25,
         )
@@ -399,6 +410,8 @@ def fetch_solaredge_data(db):
         yearly_totals = {}
         monthly_by_year = {}
         cur_yr_str = now_gr.strftime("%Y")
+        year_kwh = 0.0
+        lifetime_mwh = 0.0
 
         if m_resp.status_code == 200:
             for item in m_resp.json().get("energy", {}).get("values", []):
@@ -410,8 +423,12 @@ def fetch_solaredge_data(db):
                 yr, mo = ym.split("-")
                 yearly_totals[yr] = round(yearly_totals.get(yr, 0.0) + kwh_v, 1)
                 monthly_by_year.setdefault(yr, {})[str(int(mo))] = kwh_v
+                lifetime_mwh += kwh_v / 1000.0
                 if yr == cur_yr_str:
+                    year_kwh += kwh_v
                     monthly_current_year.append({"month": ym, "kwh": kwh_v})
+        else:
+            print(f"[SOLAREDGE] v2 /energy (MONTH) HTTP {m_resp.status_code}: {m_resp.text[:160]}", flush=True)
 
         yearly_list = [{"year": y, "kwh": yearly_totals[y]} for y in sorted(yearly_totals.keys())]
 
@@ -432,7 +449,7 @@ def fetch_solaredge_data(db):
         }
 
         db.collection("parks").document("solaredge_home").set(payload, merge=True)
-        print(f"[SOLAREDGE] Ενημερώθηκε επιτυχώς: {pac_kw:.2f} kW | Σήμερα {today_kwh:.2f} kWh", flush=True)
+        print(f"[SOLAREDGE] Ενημερώθηκε επιτυχώς (v2): {pac_kw:.2f} kW | Σήμερα {today_kwh:.2f} kWh", flush=True)
         return payload
     except Exception as e:
         print(f"[SOLAREDGE] Σφάλμα ανάκτησης: {e}", flush=True)
