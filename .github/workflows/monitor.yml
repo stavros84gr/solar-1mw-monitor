@@ -22,6 +22,9 @@ jobs:
 
       - name: Run Solis Collector
         env:
+          SOLAREDGE_CLIENT_ID: ${{ secrets.SOLAREDGE_CLIENT_ID }}
+          SOLAREDGE_CLIENT_SECRET: ${{ secrets.SOLAREDGE_CLIENT_SECRET }}
+          SOLAREDGE_REFRESH_TOKEN: ${{ secrets.SOLAREDGE_REFRESH_TOKEN }}
           SOLAREDGE_API_KEY: ${{ secrets.SOLAREDGE_API_KEY }}
           SOLAREDGE_SITE_ID: ${{ secrets.SOLAREDGE_SITE_ID }}
           MOCK_MODE: ${{ secrets.MOCK_MODE }}
