@@ -280,45 +280,43 @@ def get_solaredge_v2_token(db) -> str | None:
     """Ανακτά/ανανεώνει OAuth2 Access Token για το SolarEdge v2 API."""
     if not (SOLAREDGE_CLIENT_ID and SOLAREDGE_CLIENT_SECRET):
         return None
-    refresh_token = SOLAREDGE_REFRESH_TOKEN
+
+    # Διαβάζουμε ΠΡΩΤΑ από Firestore γιατί η SolarEdge κάνει rotate το refresh_token σε κάθε χρήση
+    refresh_token = ""
+    doc = db.collection("secrets").document("solaredge_oauth").get()
+    if doc.exists:
+        refresh_token = (doc.to_dict() or {}).get("refresh_token", "")
     if not refresh_token:
-        doc = db.collection("secrets").document("solaredge_oauth").get()
-        if doc.exists:
-            refresh_token = (doc.to_dict() or {}).get("refresh_token", "")
+        refresh_token = SOLAREDGE_REFRESH_TOKEN
 
     if not refresh_token:
         print("[SOLAREDGE] Λείπει το SOLAREDGE_REFRESH_TOKEN (χρειάζεται OAuth2 Authorization Code 1 φορά).", flush=True)
         return None
 
-    # Επίσημα SolarEdge ONE OAuth2 token endpoints (connect.solaredge.com)
-    token_urls = [
-        "https://connect.solaredge.com/token",
-        "https://connect.solaredge.com/oauth/token",
-        "https://connect.solaredge.com/oauth2/token",
-    ]
+    token_url = "https://monitoringapi.solaredge.com/v2/oauth2/token"
     payload = {
         "grant_type": "refresh_token",
-        "client_id": SOLAREDGE_CLIENT_ID,
-        "client_secret": SOLAREDGE_CLIENT_SECRET,
         "refresh_token": refresh_token,
     }
-    last_err = None
-    for url in token_urls:
-        try:
-            r = requests.post(url, data=payload, timeout=20)
-            if r.status_code == 200:
-                tok_data = r.json()
-                new_rt = tok_data.get("refresh_token")
-                if new_rt:
-                    db.collection("secrets").document("solaredge_oauth").set(
-                        {"refresh_token": new_rt, "updated_at": dt.datetime.now(TZ_GR).isoformat()},
-                        merge=True,
-                    )
-                return tok_data.get("access_token")
-            last_err = f"{url} -> HTTP {r.status_code}: {r.text[:160]}"
-        except Exception as e:
-            last_err = f"{url} -> {e}"
-    print(f"[SOLAREDGE] Σφάλμα OAuth2 token: {last_err}", flush=True)
+    try:
+        r = requests.post(
+            token_url,
+            data=payload,
+            auth=(SOLAREDGE_CLIENT_ID, SOLAREDGE_CLIENT_SECRET),
+            timeout=20,
+        )
+        if r.status_code == 200:
+            tok_data = r.json()
+            new_rt = tok_data.get("refresh_token")
+            if new_rt:
+                db.collection("secrets").document("solaredge_oauth").set(
+                    {"refresh_token": new_rt, "updated_at": dt.datetime.now(TZ_GR).isoformat()},
+                    merge=True,
+                )
+            return tok_data.get("access_token")
+        print(f"[SOLAREDGE] Σφάλμα OAuth2 token: HTTP {r.status_code}: {r.text[:200]}", flush=True)
+    except Exception as e:
+        print(f"[SOLAREDGE] Σφάλμα OAuth2 token: {e}", flush=True)
     return None
 
 
