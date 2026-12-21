@@ -734,6 +734,9 @@
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
                 Μήνας
               </button>
+              <select id="se-year-select" onchange="onSolarEdgeYearChange(this.value)"
+                class="hidden px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-amber-300 focus:outline-none focus:border-amber-500 cursor-pointer">
+              </select>
               <button onclick="setSolarEdgeChartMode('yearly')" id="btn-se-yearly"
                 class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
                 Έτος (2012+)
@@ -871,6 +874,7 @@
     const enexCache = { today: null, tomorrow: null };
     let solisChartMode = "daily";
     let solarEdgeChartMode = "compare";
+    let selectedSolarEdgeYear = String(new Date().getFullYear());
     let siteMapMode = "cad";
     let photoRealEnabled = false;
     let selectedInverterSuffix = "007";
@@ -2012,6 +2016,13 @@
           ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition cursor-pointer"
           : "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer";
       });
+      const yrSel = document.getElementById("se-year-select");
+      if (yrSel) yrSel.classList.toggle("hidden", mode !== "monthly");
+      renderSolarEdgeChart();
+    };
+
+    window.onSolarEdgeYearChange = (yr) => {
+      selectedSolarEdgeYear = String(yr);
       renderSolarEdgeChart();
     };
 
@@ -2025,34 +2036,16 @@
       const getRateForYear = (yr) => (parseInt(String(yr), 10) <= 2015 ? RATE_LEGACY : RATE_CURRENT);
       const rateLblEl = document.getElementById("se-rate-label");
 
-      if (solarEdgeChartMode === "compare") {
-        const datasets = buildYearComparisonDatasets(history.monthly_by_year || {}, 1);
-        const totalKwh = datasets.reduce((sum, ds) => sum + ds.data.reduce((a, b) => a + b, 0), 0);
-        const totalEur = datasets.reduce((sum, ds) => {
-          const r = getRateForYear(ds.label);
-          return sum + ds.data.reduce((a, b) => a + (b * r), 0);
-        }, 0);
-        document.getElementById("se-chart-subtitle").textContent = "Σύγκριση μηνιαίας παραγωγής ανά έτος (kWh)";
-        document.getElementById("se-chart-sum").textContent = `${totalKwh.toLocaleString("el-GR", { maximumFractionDigits: 1 })} kWh`;
-        document.getElementById("se-chart-avg").textContent = `${datasets.length} έτη`;
-        if (rateLblEl) rateLblEl.textContent = "Εκτ. Έσοδα Στέγης (0,295 €/kWh):";
-        document.getElementById("se-chart-eur").textContent = `${totalEur.toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-
-        if (solarEdgeChartInstance) solarEdgeChartInstance.destroy();
-        solarEdgeChartInstance = new Chart(canvas, {
-          type: "bar",
-          data: { labels: greekMonths, datasets },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: true, labels: { color: "#cbd5e1", font: { size: 11 } } },
-              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString("el-GR")} kWh` } }
-            },
-            scales: {
-              x: { grid: { display: false }, ticks: { color: "#94a3b8", font: { size: 11 } } },
-              y: { beginAtZero: true, grid: { color: "rgba(148, 163, 184, 0.1)" }, ticks: { color: "#94a3b8", font: { size: 11 }, callback: (v) => `${v} kWh` } }
-            }
+      // Populate year selector from monthly_by_year
+      const yrSel = document.getElementById("se-year-select");
+      const availYears = Object.keys(history.monthly_by_year || {}).sort((a, b) => b.localeCompare(a));
+      if (yrSel && availYears.length > 0) {
+        if (!availYears.includes(selectedSolarEdgeYear)) {
+          selectedSolarEdgeYear = availYears[0];
+        }
+        yrSel.innerHTML = availYears.map(y => `<option value="${y}" ${y === selectedSolarEdgeYear ? "selected" : ""}>${y}</option>`).join("");
+        yrSel.classList.toggle("hidden", solarEdgeChartMode !== "monthly");
+      }
           }
         });
         return;
@@ -2073,16 +2066,23 @@
         totalEur = values.reduce((a, b) => a + b, 0) * RATE_CURRENT;
         if (rateLblEl) rateLblEl.textContent = "Εκτ. Έσοδα Στέγης (0,295 €/kWh):";
       } else if (solarEdgeChartMode === "monthly") {
-        const list = history.monthly || [];
-        labels = list.map(m => {
-          const idx = parseInt(String(m.month || "").split("-")[1], 10) - 1;
-          return greekMonths[idx] || m.month;
-        });
-        values = list.map(m => Number(m.kwh || 0));
+        const byYearObj = (history.monthly_by_year || {})[selectedSolarEdgeYear] || {};
+        if (Object.keys(byYearObj).length > 0) {
+          labels = greekMonths;
+          values = Array.from({ length: 12 }, (_, idx) => Number(byYearObj[String(idx + 1)] || byYearObj[idx + 1] || 0));
+        } else {
+          const list = history.monthly || [];
+          labels = list.map(m => {
+            const idx = parseInt(String(m.month || "").split("-")[1], 10) - 1;
+            return greekMonths[idx] || m.month;
+          });
+          values = list.map(m => Number(m.kwh || 0));
+        }
         barColor = "#38bdf8";
-        subtitle = "Μηνιαία παραγωγή τρέχοντος έτους (kWh)";
-        totalEur = values.reduce((a, b) => a + b, 0) * RATE_CURRENT;
-        if (rateLblEl) rateLblEl.textContent = "Εκτ. Έσοδα Στέγης (0,295 €/kWh):";
+        subtitle = `Μηνιαία παραγωγή έτους ${selectedSolarEdgeYear} (kWh)`;
+        const yrRate = getRateForYear(selectedSolarEdgeYear);
+        totalEur = values.reduce((a, b) => a + b, 0) * yrRate;
+        if (rateLblEl) rateLblEl.textContent = `Εκτ. Έσοδα Στέγης (${yrRate.toFixed(3).replace(".", ",")} €/kWh):`;
       } else {
         const list = history.yearly || [];
         labels = list.map(y => String(y.year));
