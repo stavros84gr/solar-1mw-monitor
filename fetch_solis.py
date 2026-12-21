@@ -376,14 +376,7 @@ def fetch_solaredge_data(db):
         else:
             print(f"[SOLAREDGE] v2 /energy (DAY) HTTP {d_resp.status_code}: {d_resp.text[:160]}", flush=True)
 
-        # 3) Μηνιαία παραγωγή από Οκτώβριο 2012 (v2 uses from / to / resolution)
-        from_2012 = "2012-10-01T00:00:00+02:00"
-        m_resp = requests.get(
-            f"{base_url}/energy",
-            params={"resolution": "MONTH", "from": from_2012, "to": to_now},
-            headers=req_headers,
-            timeout=25,
-        )
+        # 3) Μηνιαία παραγωγή έτος-έτος (2012 -> τρέχον έτος) γιατί το v2 έχει όριο ανά κλήση
         monthly_current_year = []
         yearly_totals = {}
         monthly_by_year = {}
@@ -391,7 +384,19 @@ def fetch_solaredge_data(db):
         year_kwh = 0.0
         lifetime_mwh = 0.0
 
-        if m_resp.status_code == 200:
+        for yr_int in range(2012, now_gr.year + 1):
+            start_m = "10" if yr_int == 2012 else "01"
+            yr_from = f"{yr_int}-{start_m}-01T00:00:00+02:00"
+            yr_to = to_now if yr_int == now_gr.year else f"{yr_int}-12-31T23:59:59+02:00"
+            m_resp = requests.get(
+                f"{base_url}/energy",
+                params={"resolution": "MONTH", "from": yr_from, "to": yr_to},
+                headers=req_headers,
+                timeout=20,
+            )
+            if m_resp.status_code != 200:
+                print(f"[SOLAREDGE] v2 /energy (MONTH {yr_int}) HTTP {m_resp.status_code}", flush=True)
+                continue
             m_json = m_resp.json()
             m_values = m_json.get("values") or m_json.get("energy", {}).get("values") or []
             for item in m_values:
@@ -409,8 +414,6 @@ def fetch_solaredge_data(db):
                 if yr == cur_yr_str:
                     year_kwh += kwh_v
                     monthly_current_year.append({"month": ym, "kwh": kwh_v})
-        else:
-            print(f"[SOLAREDGE] v2 /energy (MONTH) HTTP {m_resp.status_code}: {m_resp.text[:160]}", flush=True)
 
         yearly_list = [{"year": y, "kwh": yearly_totals[y]} for y in sorted(yearly_totals.keys())]
 
