@@ -1,9 +1,9 @@
-name: Solar 1MW Monitor
+name: fetch-data
 
 on:
   schedule:
-    - cron: '*/15 * * * *' # Κάθε 15 λεπτά
-  workflow_dispatch:       # Επιτρέπει χειροκίνητο run & κλήση από cron-job.org
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 jobs:
   fetch-data:
@@ -37,4 +37,4 @@ jobs:
           SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           ALERT_TO_EMAIL: ${{ secrets.ALERT_TO_EMAIL }}
-         run: python fetch_solis.py
+        run: python fetch_solis.py
