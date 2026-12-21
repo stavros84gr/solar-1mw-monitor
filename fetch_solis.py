@@ -391,12 +391,24 @@ def fetch_solaredge_data(db):
                 yr_to = now_gr.strftime("%Y-%m-%dT%H:%M:%S+02:00")
             else:
                 yr_to = f"{yr_int}-12-31T23:59:59+02:00"
+
+            # Μικρή παύση για αποφυγή rate-limit (HTTP 429) από SolarEdge v2
+            time.sleep(1.2)
             m_resp = requests.get(
                 f"{base_url}/energy",
                 params={"resolution": "MONTH", "from": yr_from, "to": yr_to},
                 headers=req_headers,
                 timeout=20,
             )
+            if m_resp.status_code == 429:
+                print(f"[SOLAREDGE] Rate limit (429) στο {yr_int} — αναμονή 5s και επανάληψη...", flush=True)
+                time.sleep(5)
+                m_resp = requests.get(
+                    f"{base_url}/energy",
+                    params={"resolution": "MONTH", "from": yr_from, "to": yr_to},
+                    headers=req_headers,
+                    timeout=20,
+                )
             if m_resp.status_code != 200 and yr_int == now_gr.year:
                 # Fallback: δοκιμάζουμε μέχρι την αρχή της σημερινής ημέρας
                 yr_to_alt = now_gr.strftime("%Y-%m-%dT00:00:00+02:00")
