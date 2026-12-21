@@ -64,7 +64,7 @@ def init_firestore():
 # ==============================================================================
 def send_telegram_message(text: str):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-        print("[TELEGRAM] Παράλειψη αποστολής (λείπουν credentials).", flush=True)
+        print("[TELEGRAM] Παράλειψη αποστολής (λείπουν TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID).", flush=True)
         return
     try:
         url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
@@ -130,7 +130,6 @@ def fetch_solis_data(db):
     now_gr = dt.datetime.now(TZ_GR)
     plant_id = SOLIS_PLANT_ID
 
-    # Εύρεση Plant ID αν δεν έχει οριστεί ρητά
     if not plant_id:
         res_list = solis_post("/v1/api/userStationList", {"pageNo": 1, "pageSize": 20})
         records = res_list.get("data", {}).get("page", {}).get("records", [])
@@ -139,7 +138,6 @@ def fetch_solis_data(db):
             return None
         plant_id = str(records[0].get("id"))
 
-    # Λίστα Inverters του σταθμού
     inv_res = solis_post("/v1/api/inverterList", {"pageNo": 1, "pageSize": 50, "stationId": plant_id})
     inv_records = inv_res.get("data", {}).get("page", {}).get("records", [])
 
@@ -152,12 +150,11 @@ def fetch_solis_data(db):
     for item in inv_records:
         sn = str(item.get("sn", ""))
         name = str(item.get("stationName") or item.get("name") or f"Inverter {sn[-3:]}")
-        state = int(item.get("state", 0))  # 1 = Online, 2 = Offline, 3 = Alarm
+        state = int(item.get("state", 0))
         is_online = (state == 1)
         if is_online:
             online_count += 1
 
-        # Μετατροπή ισχύος & ενέργειας σε kW / kWh
         pac_raw = float(item.get("pac", 0) or 0)
         pac_unit = str(item.get("pacStr", "kW")).lower()
         pac_kw = (pac_raw / 1000.0 if pac_unit == "w" else pac_raw) if is_online else 0.0
@@ -187,8 +184,6 @@ def fetch_solis_data(db):
             "temp_c": round(temp_c, 1),
         })
 
-    # Αν κανένα inverter δεν είναι Online (π.χ. διακοπή internet), το SolisCloud κρατάει
-    # παγωμένη την τελευταία ημερήσια ένδειξη από προηγούμενη μέρα -> μηδενίζουμε το σημερινό σύνολο
     if online_count == 0 and len(inverters) > 0:
         total_pac_kw = 0.0
         total_etoday_kwh = 0.0
@@ -196,7 +191,6 @@ def fetch_solis_data(db):
             inv["pac_kw"] = 0.0
             inv["etoday_kwh"] = 0.0
 
-    # Ιστορικά δεδομένα σταθμού (Ημέρα / Μήνας / Έτος)
     daily_hist = []
     monthly_hist = []
     yearly_hist = []
@@ -239,7 +233,6 @@ def fetch_solis_data(db):
     except Exception as e:
         print(f"[SOLIS] Σφάλμα stationAll: {e}", flush=True)
 
-    # Ανάκτηση προηγούμενου history.monthly_by_year αν υπάρχει ήδη στο Firestore
     doc_ref = db.collection("parks").document("solis_500kw")
     prev_snap = doc_ref.get()
     prev_data = prev_snap.to_dict() if prev_snap.exists else {}
@@ -281,7 +274,6 @@ def get_solaredge_v2_token(db) -> str | None:
     if not (SOLAREDGE_CLIENT_ID and SOLAREDGE_CLIENT_SECRET):
         return None
 
-    # Διαβάζουμε ΠΡΩΤΑ από Firestore γιατί η SolarEdge κάνει rotate το refresh_token σε κάθε χρήση
     refresh_token = ""
     doc = db.collection("secrets").document("solaredge_oauth").get()
     if doc.exists:
@@ -338,7 +330,6 @@ def fetch_solaredge_data(db):
     )
 
     try:
-        # Live ισχύς v2
         live_resp = requests.get(f"{base_url}/power/live", headers=req_headers, timeout=20)
         pac_kw = 0.0
         if live_resp.status_code == 200:
@@ -347,7 +338,6 @@ def fetch_solaredge_data(db):
         else:
             print(f"[SOLAREDGE] v2 /power/live HTTP {live_resp.status_code}: {live_resp.text[:160]}", flush=True)
 
-        # Ενεργειακά δεδομένα ημέρας/μήνα/έτους
         start_month = now_gr.replace(day=1).strftime("%Y-%m-%d")
         end_today = now_gr.strftime("%Y-%m-%d")
         d_resp = requests.get(
@@ -372,7 +362,6 @@ def fetch_solaredge_data(db):
         else:
             print(f"[SOLAREDGE] v2 /energy (DAY) HTTP {d_resp.status_code}: {d_resp.text[:160]}", flush=True)
 
-        # Μηνιαία παραγωγή από το 2012 για σύγκριση ετών
         m_resp = requests.get(
             f"{base_url}/energy",
             params={"timeUnit": "MONTH", "startDate": "2012-10-01", "endDate": end_today},
@@ -392,7 +381,7 @@ def fetch_solaredge_data(db):
                 if val is None:
                     continue
                 kwh_v = round(float(val) / 1000.0, 2)
-                ym = item["date"][:7]  # YYYY-MM
+                ym = item["date"][:7]
                 yr, mo = ym.split("-")
                 yearly_totals[yr] = round(yearly_totals.get(yr, 0.0) + kwh_v, 1)
                 monthly_by_year.setdefault(yr, {})[str(int(mo))] = kwh_v
@@ -433,14 +422,8 @@ def fetch_solaredge_data(db):
 # 3. ENEXGROUP / ENTSO-E GR DAM PRICES (ΣΗΜΕΡΑ & ΑΥΡΙΟ)
 # ==============================================================================
 def fetch_gr_dam_prices_for_date(target_date: dt.date) -> dict | None:
-    """
-    Ανακτά τιμές επόμενης ημέρας (GR DAM) για συγκεκριμένη ημερομηνία.
-    Επιστρέφει payload μόνο αν υπάρχει πλήρες 24ωρο (>= 20 slots),
-    ώστε να μην μπερδεύονται τα 4 μεταμεσονύχτια slots (00:00-00:45) ως αυριανές προβλέψεις.
-    """
     date_str = target_date.strftime("%Y-%m-%d")
 
-    # Πηγή 1: Προσωπικό Cloudflare API (henex-alert.pages.dev)
     try:
         r = requests.get(f"https://henex-alert.pages.dev/api/prices?date={date_str}", timeout=20)
         if r.status_code == 200:
@@ -467,7 +450,6 @@ def fetch_gr_dam_prices_for_date(target_date: dt.date) -> dict | None:
     except Exception as e:
         print(f"[ENEX] Σφάλμα henex-alert API ({date_str}): {e}", flush=True)
 
-    # Πηγή 2: Άμεσο Backup από ENTSO-E / Energy-Charts API
     try:
         prev_day = (target_date - dt.timedelta(days=1)).strftime("%Y-%m-%d")
         next_day = (target_date + dt.timedelta(days=1)).strftime("%Y-%m-%d")
@@ -538,7 +520,6 @@ def sync_enex_prices_and_notify(db):
         flush=True,
     )
 
-    # Αυτόματη ειδοποίηση Telegram για τις αυριανές τιμές (1 φορά την ημέρα μετά τις 14:15)
     if now_gr.hour < 14 or (now_gr.hour == 14 and now_gr.minute < 15):
         return
     if not tomorrow_payload or len(tomorrow_payload.get("slots", [])) < 20:
@@ -629,12 +610,69 @@ def check_solis_alerts(db, solis_payload: dict, prev_data: dict):
 
 
 # ==============================================================================
+# 5. DAILY PRODUCTION SUMMARY TO TELEGRAM (AFTER 18:00)
+# ==============================================================================
+def send_daily_production_summary(db, solis_payload: dict | None, se_payload: dict | None):
+    now_gr = dt.datetime.now(TZ_GR)
+    # Στέλνεται μία φορά κάθε απόγευμα μετά τις 18:00 (δύση ηλίου)
+    if now_gr.hour < 18:
+        return
+
+    today_key = now_gr.strftime("%Y-%m-%d")
+    summary_ref = db.collection("alerts_state").document("daily_summary")
+    summary_snap = summary_ref.get()
+    summary_state = summary_snap.to_dict() if summary_snap.exists else {}
+
+    if summary_state.get("last_sent_date") == today_key:
+        return
+
+    if not solis_payload and not se_payload:
+        return
+
+    lines = [
+        f"☀️ <b>Ημερήσια Αναφορά Παραγωγής ({now_gr.strftime('%d/%m/%Y')})</b>",
+        "",
+    ]
+
+    if solis_payload:
+        s_today = float(solis_payload.get("total_etoday_kwh", 0) or 0)
+        s_month_mwh = float(solis_payload.get("total_emonth_kwh", 0) or 0) / 1000.0
+        s_online = int(solis_payload.get("online_inverters", 0) or 0)
+        s_total = int(solis_payload.get("total_inverters", 5) or 5)
+        s_eur = s_today * 0.07
+        lines.extend([
+            "🏭 <b>Solis 500 kW (KOUTSOKOSTAS):</b>",
+            f"• Σήμερα: <b>{s_today:.1f} kWh</b> (~{s_eur:.2f} €)",
+            f"• Μήνας: <b>{s_month_mwh:.2f} MWh</b>",
+            f"• Inverters: {s_online}/{s_total} Online",
+            "",
+        ])
+
+    if se_payload:
+        se_today = float(se_payload.get("today_kwh", 0) or 0)
+        se_month = float(se_payload.get("month_kwh", 0) or 0)
+        se_eur = se_today * 0.295
+        lines.extend([
+            "🏠 <b>SolarEdge 9,9 kW (Στέγη):</b>",
+            f"• Σήμερα: <b>{se_today:.2f} kWh</b> (~{se_eur:.2f} €)",
+            f"• Μήνας: <b>{se_month:.1f} kWh</b>",
+            "",
+        ])
+
+    lines.append("— <i>KouVa Energy Command Center</i>")
+    send_telegram_message("\n".join(lines))
+    summary_ref.set({"last_sent_date": today_key, "sent_at": now_gr.isoformat()}, merge=True)
+    print(f"[TELEGRAM] Στάλθηκε η ημερήσια σύνοψη παραγωγής ({today_key}).", flush=True)
+
+
+# ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 def main():
     print("=== KouVa Energy Sync Started ===", flush=True)
     db = init_firestore()
 
+    solis_payload = None
     try:
         solis_res = fetch_solis_data(db)
         if solis_res:
@@ -643,8 +681,9 @@ def main():
     except Exception as e:
         print(f"[SOLIS] Αδυναμία ανάκτησης σε αυτόν τον κύκλο (θα ξαναδοκιμάσει): {e}", flush=True)
 
-    fetch_solaredge_data(db)
+    se_payload = fetch_solaredge_data(db)
     sync_enex_prices_and_notify(db)
+    send_daily_production_summary(db, solis_payload, se_payload)
 
     print("=== KouVa Energy Sync Finished ===", flush=True)
 
