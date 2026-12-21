@@ -335,6 +335,7 @@ def fetch_solaredge_data(db):
             live_resp = requests.get(f"{base_url}{ep}", headers=req_headers, timeout=20)
             if live_resp.status_code == 200:
                 live_data = live_resp.json()
+                print(f"[SOLAREDGE DEBUG] {ep}: {json.dumps(live_data)[:300]}", flush=True)
                 pac_raw = (
                     live_data.get("power")
                     or live_data.get("currentPower", {}).get("power")
@@ -358,15 +359,23 @@ def fetch_solaredge_data(db):
         today_kwh = 0.0
         month_kwh = 0.0
         if d_resp.status_code == 200:
-            for item in d_resp.json().get("energy", {}).get("values", []):
+            d_json = d_resp.json()
+            print(f"[SOLAREDGE DEBUG] /energy DAY: {json.dumps(d_json)[:350]}", flush=True)
+            d_values = (
+                d_json.get("energy", {}).get("values")
+                or d_json.get("values")
+                or []
+            )
+            for item in d_values:
                 val = item.get("value")
                 if val is not None:
                     kwh_v = round(float(val) / 1000.0, 2)
-                    d_str = item["date"][:10]
-                    daily_list.append({"date": d_str, "kwh": kwh_v})
-                    month_kwh += kwh_v
-                    if d_str == end_today:
-                        today_kwh = kwh_v
+                    d_str = str(item.get("date", ""))[:10]
+                    if d_str:
+                        daily_list.append({"date": d_str, "kwh": kwh_v})
+                        month_kwh += kwh_v
+                        if d_str == end_today:
+                            today_kwh = kwh_v
         else:
             print(f"[SOLAREDGE] v2 /energy (DAY) HTTP {d_resp.status_code}: {d_resp.text[:160]}", flush=True)
 
@@ -384,12 +393,21 @@ def fetch_solaredge_data(db):
         lifetime_mwh = 0.0
 
         if m_resp.status_code == 200:
-            for item in m_resp.json().get("energy", {}).get("values", []):
+            m_json = m_resp.json()
+            print(f"[SOLAREDGE DEBUG] /energy MONTH: {json.dumps(m_json)[:350]}", flush=True)
+            m_values = (
+                m_json.get("energy", {}).get("values")
+                or m_json.get("values")
+                or []
+            )
+            for item in m_values:
                 val = item.get("value")
                 if val is None:
                     continue
                 kwh_v = round(float(val) / 1000.0, 2)
-                ym = item["date"][:7]
+                ym = str(item.get("date", ""))[:7]
+                if "-" not in ym:
+                    continue
                 yr, mo = ym.split("-")
                 yearly_totals[yr] = round(yearly_totals.get(yr, 0.0) + kwh_v, 1)
                 monthly_by_year.setdefault(yr, {})[str(int(mo))] = kwh_v
