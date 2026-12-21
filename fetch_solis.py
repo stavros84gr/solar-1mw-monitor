@@ -330,13 +330,21 @@ def fetch_solaredge_data(db):
     )
 
     try:
-        live_resp = requests.get(f"{base_url}/power/live", headers=req_headers, timeout=20)
         pac_kw = 0.0
-        if live_resp.status_code == 200:
-            live_data = live_resp.json()
-            pac_kw = float(live_data.get("power", live_data.get("currentPower", {}).get("power", 0)) or 0) / 1000.0
+        for ep in ["/overview", "/power/current", "/power/live"]:
+            live_resp = requests.get(f"{base_url}{ep}", headers=req_headers, timeout=20)
+            if live_resp.status_code == 200:
+                live_data = live_resp.json()
+                pac_raw = (
+                    live_data.get("power")
+                    or live_data.get("currentPower", {}).get("power")
+                    or live_data.get("overview", {}).get("currentPower", {}).get("power")
+                    or 0
+                )
+                pac_kw = float(pac_raw) / 1000.0
+                break
         else:
-            print(f"[SOLAREDGE] v2 /power/live HTTP {live_resp.status_code}: {live_resp.text[:160]}", flush=True)
+            print(f"[SOLAREDGE] v2 live power HTTP {live_resp.status_code}: {live_resp.text[:160]}", flush=True)
 
         start_month = now_gr.replace(day=1).strftime("%Y-%m-%d")
         end_today = now_gr.strftime("%Y-%m-%d")
