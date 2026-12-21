@@ -418,6 +418,16 @@ def fetch_solaredge_data(db):
                 kwh_v = round(float(val) / 1000.0, 2)
                 ym = str(item.get("timestamp") or item.get("date") or "")[:7]
                 if "-" not in ym:
+                    continue
+                yr_k, mo_k = ym.split("-")
+                mo_num = str(int(mo_k))
+                monthly_by_year.setdefault(yr_k, {})[mo_num] = kwh_v
+                yearly_totals[yr_k] = round(yearly_totals.get(yr_k, 0.0) + kwh_v, 1)
+                lifetime_mwh += kwh_v / 1000.0
+                if yr_k == cur_yr_str:
+                    monthly_current_year.append({"month": ym, "kwh": kwh_v})
+                    year_kwh += kwh_v
+
         # Αν για οποιονδήποτε λόγο ο τρέχων μήνας (2026-12) δεν περιέχεται στο MONTH, τον προσθέτουμε από το daily sum (419.5 kWh)
         cur_ym = now_gr.strftime("%Y-%m")
         if month_kwh > 0 and not any(x["month"] == cur_ym for x in monthly_current_year):
