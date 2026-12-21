@@ -16,7 +16,7 @@ TZ_GR = ZoneInfo("Europe/Athens")
 CLIENT_ID = os.getenv("SOLAREDGE_CLIENT_ID", "11d6ec1d-a5f5-46dd-a5b4-774e151b6e68").strip()
 CLIENT_SECRET = os.getenv("SOLAREDGE_CLIENT_SECRET", "").strip()
 REDIRECT_URI = "https://stavros84gr.github.io/solar-1mw-monitor/"
-AUTH_CODE = "8jyi8PEOPznDiJNvQTZH0vfDwmcVz5FA"
+AUTH_CODE = "94HaaG4ACr9sT2xtGqnillI2YnLCAiBs"
 TOKEN_URL = "https://monitoringapi.solaredge.com/v2/oauth2/token"
 FIREBASE_SERVICE_ACCOUNT = os.getenv("FIREBASE_SERVICE_ACCOUNT", "").strip()
 
