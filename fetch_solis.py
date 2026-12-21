@@ -267,7 +267,7 @@ def fetch_solis_data(db):
 
 
 # ==============================================================================
-# 2. SOLAREDGE API CLIENT (HOME ROOFTOP 9.9 kWp)
+# 2. SOLAREDGE API CLIENT (HOME ROOFTOP 9.9 kWp — v2 OAuth2)
 # ==============================================================================
 def get_solaredge_v2_token(db) -> str | None:
     """Ανακτά/ανανεώνει OAuth2 Access Token για το SolarEdge v2 API."""
@@ -330,47 +330,44 @@ def fetch_solaredge_data(db):
     )
 
     try:
+        # 1) Στιγμιαία ισχύς & overview
         pac_kw = 0.0
-        for ep in ["/overview", "/power/current", "/power/live"]:
-            live_resp = requests.get(f"{base_url}{ep}", headers=req_headers, timeout=20)
-            if live_resp.status_code == 200:
-                live_data = live_resp.json()
-                print(f"[SOLAREDGE DEBUG] {ep}: {json.dumps(live_data)[:300]}", flush=True)
-                pac_raw = (
-                    live_data.get("power")
-                    or live_data.get("currentPower", {}).get("power")
-                    or live_data.get("overview", {}).get("currentPower", {}).get("power")
-                    or 0
-                )
-                pac_kw = float(pac_raw) / 1000.0
-                break
-        else:
-            print(f"[SOLAREDGE] v2 live power HTTP {live_resp.status_code}: {live_resp.text[:160]}", flush=True)
+        overview_today_kwh = 0.0
+        live_resp = requests.get(f"{base_url}/overview", headers=req_headers, timeout=20)
+        if live_resp.status_code == 200:
+            live_data = live_resp.json()
+            prod_total = (live_data.get("production") or {}).get("total")
+            if prod_total is not None:
+                overview_today_kwh = round(float(prod_total) / 1000.0, 2)
+            pac_raw = (
+                (live_data.get("power") or {}).get("current")
+                if isinstance(live_data.get("power"), dict)
+                else live_data.get("power")
+            ) or (live_data.get("currentPower") or {}).get("power") or 0
+            pac_kw = round(float(pac_raw) / 1000.0, 2)
 
-        start_month = now_gr.replace(day=1).strftime("%Y-%m-%d")
+        # 2) Ημερήσια παραγωγή τρέχοντος μήνα (v2 uses from / to / resolution)
+        from_month = now_gr.replace(day=1).strftime("%Y-%m-%dT00:00:00+02:00")
+        to_now = now_gr.strftime("%Y-%m-%dT23:59:59+02:00")
         end_today = now_gr.strftime("%Y-%m-%d")
+
         d_resp = requests.get(
             f"{base_url}/energy",
-            params={"timeUnit": "DAY", "startDate": start_month, "endDate": end_today},
+            params={"resolution": "DAY", "from": from_month, "to": to_now},
             headers=req_headers,
             timeout=20,
         )
         daily_list = []
-        today_kwh = 0.0
+        today_kwh = overview_today_kwh
         month_kwh = 0.0
         if d_resp.status_code == 200:
             d_json = d_resp.json()
-            print(f"[SOLAREDGE DEBUG] /energy DAY: {json.dumps(d_json)[:350]}", flush=True)
-            d_values = (
-                d_json.get("energy", {}).get("values")
-                or d_json.get("values")
-                or []
-            )
+            d_values = d_json.get("values") or d_json.get("energy", {}).get("values") or []
             for item in d_values:
                 val = item.get("value")
                 if val is not None:
                     kwh_v = round(float(val) / 1000.0, 2)
-                    d_str = str(item.get("date", ""))[:10]
+                    d_str = str(item.get("timestamp") or item.get("date") or "")[:10]
                     if d_str:
                         daily_list.append({"date": d_str, "kwh": kwh_v})
                         month_kwh += kwh_v
@@ -379,9 +376,11 @@ def fetch_solaredge_data(db):
         else:
             print(f"[SOLAREDGE] v2 /energy (DAY) HTTP {d_resp.status_code}: {d_resp.text[:160]}", flush=True)
 
+        # 3) Μηνιαία παραγωγή από Οκτώβριο 2012 (v2 uses from / to / resolution)
+        from_2012 = "2012-10-01T00:00:00+02:00"
         m_resp = requests.get(
             f"{base_url}/energy",
-            params={"timeUnit": "MONTH", "startDate": "2012-10-01", "endDate": end_today},
+            params={"resolution": "MONTH", "from": from_2012, "to": to_now},
             headers=req_headers,
             timeout=25,
         )
@@ -394,18 +393,13 @@ def fetch_solaredge_data(db):
 
         if m_resp.status_code == 200:
             m_json = m_resp.json()
-            print(f"[SOLAREDGE DEBUG] /energy MONTH: {json.dumps(m_json)[:350]}", flush=True)
-            m_values = (
-                m_json.get("energy", {}).get("values")
-                or m_json.get("values")
-                or []
-            )
+            m_values = m_json.get("values") or m_json.get("energy", {}).get("values") or []
             for item in m_values:
                 val = item.get("value")
                 if val is None:
                     continue
                 kwh_v = round(float(val) / 1000.0, 2)
-                ym = str(item.get("date", ""))[:7]
+                ym = str(item.get("timestamp") or item.get("date") or "")[:7]
                 if "-" not in ym:
                     continue
                 yr, mo = ym.split("-")
@@ -437,7 +431,11 @@ def fetch_solaredge_data(db):
         }
 
         db.collection("parks").document("solaredge_home").set(payload, merge=True)
-        print(f"[SOLAREDGE] Ενημερώθηκε επιτυχώς (v2): {pac_kw:.2f} kW | Σήμερα {today_kwh:.2f} kWh", flush=True)
+        print(
+            f"[SOLAREDGE] Ενημερώθηκε επιτυχώς (v2): {pac_kw:.2f} kW | Σήμερα {today_kwh:.2f} kWh | "
+            f"Μήνας {month_kwh:.1f} kWh | Σύνολο {lifetime_mwh:.2f} MWh",
+            flush=True,
+        )
         return payload
     except Exception as e:
         print(f"[SOLAREDGE] Σφάλμα ανάκτησης: {e}", flush=True)
@@ -640,7 +638,6 @@ def check_solis_alerts(db, solis_payload: dict, prev_data: dict):
 # ==============================================================================
 def send_daily_production_summary(db, solis_payload: dict | None, se_payload: dict | None):
     now_gr = dt.datetime.now(TZ_GR)
-    # Στέλνεται μία φορά κάθε απόγευμα μετά τις 18:00 (δύση ηλίου)
     if now_gr.hour < 18:
         return
 
