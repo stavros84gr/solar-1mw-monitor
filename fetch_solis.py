@@ -406,11 +406,35 @@ def fetch_solaredge_data(db):
                     headers=req_headers,
                     timeout=20,
                 )
-            if m_resp.status_code != 200:
+            m_values = []
+            if m_resp.status_code == 200:
+                m_json = m_resp.json()
+                m_values = m_json.get("values") or m_json.get("energy", {}).get("values") or []
+            else:
                 print(f"[SOLAREDGE] v2 /energy (MONTH {yr_int}) HTTP {m_resp.status_code}: {m_resp.text[:140]}", flush=True)
-                continue
-            m_json = m_resp.json()
-            m_values = m_json.get("values") or m_json.get("energy", {}).get("values") or []
+
+            # Αν για το τρέχον έτος (2026) το MONTH απέτυχε ή ήρθε κενό, το φέρνουμε με DAY και το αθροίζουμε ανά μήνα
+            if yr_int == now_gr.year and len(m_values) == 0:
+                d_yr_resp = requests.get(
+                    f"{base_url}/energy",
+                    params={"resolution": "DAY", "from": yr_from, "to": yr_to},
+                    headers=req_headers,
+                    timeout=25,
+                )
+                if d_yr_resp.status_code == 200:
+                    d_yr_json = d_yr_resp.json()
+                    d_yr_vals = d_yr_json.get("values") or d_yr_json.get("energy", {}).get("values") or []
+                    month_sums = {}
+                    for item in d_yr_vals:
+                        val = item.get("value")
+                        if val is None:
+                            continue
+                        ym_k = str(item.get("timestamp") or item.get("date") or "")[:7]
+                        if "-" in ym_k:
+                            month_sums[ym_k] = month_sums.get(ym_k, 0.0) + float(val)
+                    m_values = [{"timestamp": f"{ym_k}-01T00:00:00+02:00", "value": v} for ym_k, v in sorted(month_sums.items())]
+                    print(f"[SOLAREDGE] Fallback DAY->MONTH για {yr_int}: {len(m_values)} μήνες", flush=True)
+
             for item in m_values:
                 val = item.get("value")
                 if val is None:
