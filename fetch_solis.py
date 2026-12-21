@@ -387,15 +387,27 @@ def fetch_solaredge_data(db):
         for yr_int in range(2012, now_gr.year + 1):
             start_m = "10" if yr_int == 2012 else "01"
             yr_from = f"{yr_int}-{start_m}-01T00:00:00+02:00"
-            yr_to = to_now if yr_int == now_gr.year else f"{yr_int}-12-31T23:59:59+02:00"
+            if yr_int == now_gr.year:
+                yr_to = now_gr.strftime("%Y-%m-%dT%H:%M:%S+02:00")
+            else:
+                yr_to = f"{yr_int}-12-31T23:59:59+02:00"
             m_resp = requests.get(
                 f"{base_url}/energy",
                 params={"resolution": "MONTH", "from": yr_from, "to": yr_to},
                 headers=req_headers,
                 timeout=20,
             )
+            if m_resp.status_code != 200 and yr_int == now_gr.year:
+                # Fallback: δοκιμάζουμε μέχρι την αρχή της σημερινής ημέρας
+                yr_to_alt = now_gr.strftime("%Y-%m-%dT00:00:00+02:00")
+                m_resp = requests.get(
+                    f"{base_url}/energy",
+                    params={"resolution": "MONTH", "from": yr_from, "to": yr_to_alt},
+                    headers=req_headers,
+                    timeout=20,
+                )
             if m_resp.status_code != 200:
-                print(f"[SOLAREDGE] v2 /energy (MONTH {yr_int}) HTTP {m_resp.status_code}", flush=True)
+                print(f"[SOLAREDGE] v2 /energy (MONTH {yr_int}) HTTP {m_resp.status_code}: {m_resp.text[:140]}", flush=True)
                 continue
             m_json = m_resp.json()
             m_values = m_json.get("values") or m_json.get("energy", {}).get("values") or []
@@ -406,14 +418,14 @@ def fetch_solaredge_data(db):
                 kwh_v = round(float(val) / 1000.0, 2)
                 ym = str(item.get("timestamp") or item.get("date") or "")[:7]
                 if "-" not in ym:
-                    continue
-                yr, mo = ym.split("-")
-                yearly_totals[yr] = round(yearly_totals.get(yr, 0.0) + kwh_v, 1)
-                monthly_by_year.setdefault(yr, {})[str(int(mo))] = kwh_v
-                lifetime_mwh += kwh_v / 1000.0
-                if yr == cur_yr_str:
-                    year_kwh += kwh_v
-                    monthly_current_year.append({"month": ym, "kwh": kwh_v})
+        # Αν για οποιονδήποτε λόγο ο τρέχων μήνας (2026-12) δεν περιέχεται στο MONTH, τον προσθέτουμε από το daily sum (419.5 kWh)
+        cur_ym = now_gr.strftime("%Y-%m")
+        if month_kwh > 0 and not any(x["month"] == cur_ym for x in monthly_current_year):
+            monthly_current_year.append({"month": cur_ym, "kwh": round(month_kwh, 2)})
+            monthly_by_year.setdefault(cur_yr_str, {})[str(now_gr.month)] = round(month_kwh, 2)
+            yearly_totals[cur_yr_str] = round(yearly_totals.get(cur_yr_str, 0.0) + month_kwh, 1)
+            year_kwh += month_kwh
+            lifetime_mwh += month_kwh / 1000.0
 
         yearly_list = [{"year": y, "kwh": yearly_totals[y]} for y in sorted(yearly_totals.keys())]
 
