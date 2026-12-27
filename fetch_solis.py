@@ -118,7 +118,20 @@ def fetch_solis_data(db) -> dict | None:
         total_emonth_kwh = 0.0
         online_count = 0
 
+        # Φίλτρο αποκλειστικά για τα 5 ενεργά inverters (ZILLION - KOUTSOKOSTAS STAVROS)
+        ALLOWED_SNS = {
+            "118212232100007",
+            "110212218310004",
+            "110212219040011",
+            "110212219040016",
+            "110212214280015",
+        }
+
         for rec in records:
+            sn = str(rec.get("sn", "")).strip()
+            if sn not in ALLOWED_SNS:
+                continue
+
             state = int(rec.get("state", 0))
             is_online = state == 1
             if is_online:
