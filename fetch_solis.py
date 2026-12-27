@@ -683,6 +683,20 @@ def check_solis_alerts(db, solis_payload: dict, prev_data: dict):
 def send_daily_production_summary(db, solis_payload: dict | None, se_payload: dict | None):
     now_gr = dt.datetime.now(TZ_GR)
     if now_gr.hour < 18:
+        print(f"[TELEGRAM SUMMARY] Skip (ώρα {now_gr.hour:02d}:{now_gr.minute:02d} < 18:00).", flush=True)
+        return
+
+    today_key = now_gr.strftime("%Y-%m-%d")
+    summary_ref = db.collection("alerts_state").document("daily_summary")
+    summary_snap = summary_ref.get()
+    summary_state = summary_snap.to_dict() if summary_snap.exists else {}
+
+    if summary_state.get("last_sent_date") == today_key:
+        print(f"[TELEGRAM SUMMARY] Skip (έχει ήδη σταλεί για {today_key}).", flush=True)
+        return
+
+    if not solis_payload and not se_payload:
+        print("[TELEGRAM SUMMARY] Skip (λείπουν solis_payload & se_payload).", flush=True)
         return
 
     today_key = now_gr.strftime("%Y-%m-%d")
