@@ -1246,7 +1246,7 @@
       });
 
       if (isAdmin) {
-        const logsQuery = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(50));
+        const logsQuery = query(collection(db, "login_logs"), orderBy("timestamp", "desc"), limit(500));
         onSnapshot(logsQuery, (snap) => {
           loginLogsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
           renderLoginLogsUI();
