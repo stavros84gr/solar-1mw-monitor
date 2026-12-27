@@ -484,23 +484,6 @@ def fetch_solaredge_data(db):
     except Exception as e:
         print(f"[SOLAREDGE] Σφάλμα ανάκτησης (διατηρούνται τα παλιά δεδομένα): {e}", flush=True)
         return prev_data
-                "daily": daily_list,
-                "monthly": monthly_current_year,
-                "yearly": yearly_list,
-                "monthly_by_year": monthly_by_year,
-            },
-        }
-
-        db.collection("parks").document("solaredge_home").set(payload, merge=True)
-        print(
-            f"[SOLAREDGE] Ενημερώθηκε επιτυχώς (v2): {pac_kw:.2f} kW | Σήμερα {today_kwh:.2f} kWh | "
-            f"Μήνας {month_kwh:.1f} kWh | Σύνολο {lifetime_mwh:.2f} MWh",
-            flush=True,
-        )
-        return payload
-    except Exception as e:
-        print(f"[SOLAREDGE] Σφάλμα ανάκτησης: {e}", flush=True)
-        return None
 
 
 # ==============================================================================
